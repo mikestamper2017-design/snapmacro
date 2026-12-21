@@ -538,14 +538,15 @@
         }
 
         const text =
-          data?.outputs?.find(o => o.type === "text")?.text ||
-          data?.output?.find(o => o.type === "text")?.text ||
-          data?.candidates?.[0]?.content?.parts?.[0]?.text ||
-          "";
+  data?.outputs?.find(o => o.type === "text")?.text ||
+  data?.output?.find(o => o.type === "text")?.text ||
+  data?.outputs?.find(o => o.text)?.text ||
+  data?.candidates?.[0]?.content?.parts?.[0]?.text ||
+  "";
 
-        if (!text) {
-          throw new Error("Empty response from AI. Try another photo.");
-        }
+if (!text) {
+  throw new Error("Empty text. Keys: " + JSON.stringify(data).slice(0, 400));
+}
 
         const parsed = extractJsonFromText(text);
         addMealFromEstimate(parsed);
