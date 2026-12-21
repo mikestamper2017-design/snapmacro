@@ -15,7 +15,6 @@
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:image" content="https://mikestamper2017-design.github.io/snapmacro/snapmacro-preview.png" />
   <link rel="apple-touch-icon" href="https://mikestamper2017-design.github.io/snapmacro/snapmacro-preview.png" />
-  
   <style>
     :root {
       --bg: #f8fafc;
@@ -142,6 +141,15 @@
       color: #ffffff;
     }
 
+    .btn-soft {
+      background: var(--accent-soft);
+      border-color: transparent;
+      color: var(--accent);
+      margin-bottom: 12px;
+      padding: 10px 12px;
+      font-size: 0.88rem;
+    }
+
     .btn:disabled { opacity: 0.55; cursor: not-allowed; }
 
     .quick-add-form {
@@ -219,6 +227,18 @@
       font-size: 0.95rem;
       background: #fff;
       color: var(--text);
+    }
+
+    .input-with-unit {
+      display: grid;
+      grid-template-columns: 1fr 64px;
+      gap: 6px;
+    }
+
+    .input-with-unit select {
+      padding: 10px 6px;
+      text-align: center;
+      font-size: 0.85rem;
     }
 
     .empty { text-align: center; color: var(--muted); font-size: 0.88rem; padding: 18px 8px; }
@@ -316,9 +336,10 @@
 
         <form id="quickAddForm" class="quick-add-form">
           <div class="field">
-            <label for="qaName">Meal / Snack Name</label>
-            <input id="qaName" type="text" placeholder="e.g., Greek yogurt & berries" required />
+            <label for="qaName">Meal / Snack Description</label>
+            <input id="qaName" type="text" placeholder="e.g., 4 eggs, 2 toast, 1 banana, glass of milk" required />
           </div>
+          <button id="qaEstimateBtn" class="btn btn-soft" type="button">✨ Estimate with AI</button>
           <div class="form-grid">
             <div class="field">
               <label for="qaCals">Calories (kcal)</label>
@@ -367,7 +388,7 @@
     <!-- PROFILE TAB -->
     <section id="tab-profile" class="tab-panel">
       <div class="card">
-        <h2>Your Targets (Mifflin-St Jeor)</h2>
+        <h2>Your Targets</h2>
         <div class="form-grid">
           <div class="field">
             <label for="sex">Sex</label>
@@ -381,12 +402,24 @@
             <input id="age" type="number" min="15" max="100" />
           </div>
           <div class="field">
-            <label for="weight">Weight (kg)</label>
-            <input id="weight" type="number" min="30" max="250" step="0.5" />
+            <label for="weight">Weight</label>
+            <div class="input-with-unit">
+              <input id="weight" type="number" min="30" max="550" step="0.5" />
+              <select id="weightUnit">
+                <option value="kg">kg</option>
+                <option value="lbs">lbs</option>
+              </select>
+            </div>
           </div>
           <div class="field">
-            <label for="height">Height (cm)</label>
-            <input id="height" type="number" min="120" max="230" />
+            <label for="height">Height</label>
+            <div class="input-with-unit">
+              <input id="height" type="number" min="36" max="240" step="0.5" />
+              <select id="heightUnit">
+                <option value="cm">cm</option>
+                <option value="in">in</option>
+              </select>
+            </div>
           </div>
         </div>
         <div class="field">
@@ -434,8 +467,10 @@
     const defaultProfile = {
       sex: "male",
       age: 40,
-      weight: 82,
-      height: 180,
+      weight: 82,       // always stored in kg
+      height: 180,      // always stored in cm
+      weightUnit: "kg",
+      heightUnit: "cm",
       activity: 1.55,
       goalMode: 0
     };
@@ -547,15 +582,12 @@
         }
 
         const text =
-  data?.outputs?.find(o => o.type === "text")?.text ||
-  data?.output?.find(o => o.type === "text")?.text ||
-  data?.outputs?.find(o => o.text)?.text ||
-  data?.candidates?.[0]?.content?.parts?.[0]?.text ||
-  "";
+          data?.outputs?.find(o => o.type === "text")?.text ||
+          data?.output?.find(o => o.type === "text")?.text ||
+          data?.candidates?.[0]?.content?.parts?.[0]?.text ||
+          "";
 
-if (!text) {
-  throw new Error("Empty text. Keys: " + JSON.stringify(data).slice(0, 400));
-}
+        if (!text) throw new Error("Empty response from AI. Try another photo.");
 
         const parsed = extractJsonFromText(text);
         addMealFromEstimate(parsed);
@@ -566,6 +598,55 @@ if (!text) {
         showError(err?.message || "Failed to analyze photo.");
       } finally {
         scanBtn.disabled = false;
+      }
+    }
+
+    async function estimateQuickAdd() {
+      showError("");
+      const desc = document.getElementById("qaName").value.trim();
+      if (!desc) {
+        showError("Enter a meal or snack description first.");
+        return;
+      }
+
+      const btn = document.getElementById("qaEstimateBtn");
+      const status = document.getElementById("scanStatus");
+      btn.disabled = true;
+      btn.textContent = "Estimating…";
+
+      try {
+        const res = await fetch(PROXY_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ mealText: desc })
+        });
+
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data?.error?.message || data?.error || `Server error (${res.status})`);
+        }
+
+        const text =
+          data?.outputs?.find(o => o.type === "text")?.text ||
+          data?.output?.find(o => o.type === "text")?.text ||
+          data?.candidates?.[0]?.content?.parts?.[0]?.text ||
+          "";
+
+        if (!text) throw new Error("Empty response from AI.");
+
+        const parsed = extractJsonFromText(text);
+        const totals = parsed.totals || {};
+        document.getElementById("qaCals").value = Math.round(Number(totals.calories) || 0);
+        document.getElementById("qaProtein").value = Math.round(Number(totals.protein) || 0);
+        document.getElementById("qaCarbs").value = Math.round(Number(totals.carbs) || 0);
+        document.getElementById("qaFat").value = Math.round(Number(totals.fat) || 0);
+
+        status.textContent = "Estimate filled — tweak if needed, then tap Add Entry.";
+      } catch (err) {
+        showError(err?.message || "Failed to estimate nutrition.");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "✨ Estimate with AI";
       }
     }
 
@@ -657,8 +738,16 @@ if (!text) {
 
       document.getElementById("sex").value = profile.sex;
       document.getElementById("age").value = profile.age;
-      document.getElementById("weight").value = profile.weight;
-      document.getElementById("height").value = profile.height;
+      document.getElementById("weightUnit").value = profile.weightUnit;
+      document.getElementById("weight").value =
+        profile.weightUnit === "lbs"
+          ? Math.round(profile.weight * 2.20462 * 2) / 2
+          : Math.round(profile.weight * 2) / 2;
+      document.getElementById("heightUnit").value = profile.heightUnit;
+      document.getElementById("height").value =
+        profile.heightUnit === "in"
+          ? Math.round((profile.height / 2.54) * 2) / 2
+          : Math.round(profile.height * 2) / 2;
       document.getElementById("activity").value = String(profile.activity);
       document.getElementById("goalMode").value = String(profile.goalMode);
     }
@@ -671,6 +760,25 @@ if (!text) {
       render();
     };
 
+    // Unit conversion on toggle
+    document.getElementById("weightUnit").addEventListener("change", (e) => {
+      const input = document.getElementById("weight");
+      const val = Number(input.value);
+      if (!val) return;
+      input.value = e.target.value === "lbs"
+        ? Math.round(val * 2.20462 * 2) / 2
+        : Math.round((val / 2.20462) * 2) / 2;
+    });
+
+    document.getElementById("heightUnit").addEventListener("change", (e) => {
+      const input = document.getElementById("height");
+      const val = Number(input.value);
+      if (!val) return;
+      input.value = e.target.value === "in"
+        ? Math.round((val / 2.54) * 2) / 2
+        : Math.round(val * 2.54 * 2) / 2;
+    });
+
     // Scan Meal
     document.getElementById("scanBtn").addEventListener("click", () => {
       document.getElementById("photoInput").value = "";
@@ -682,7 +790,7 @@ if (!text) {
       if (file) analyzeMealPhoto(file);
     });
 
-    // Quick Add Manual Entry
+    // Quick Add Manual + AI Estimate
     const quickAddForm = document.getElementById("quickAddForm");
     document.getElementById("quickAddToggleBtn").addEventListener("click", () => {
       quickAddForm.classList.toggle("open");
@@ -691,9 +799,12 @@ if (!text) {
       }
     });
 
+    document.getElementById("qaEstimateBtn").addEventListener("click", estimateQuickAdd);
+
     document.getElementById("qaCancelBtn").addEventListener("click", () => {
       quickAddForm.reset();
       quickAddForm.classList.remove("open");
+      document.getElementById("scanStatus").textContent = "";
     });
 
     quickAddForm.addEventListener("submit", (e) => {
@@ -718,11 +829,21 @@ if (!text) {
 
     // Profile
     document.getElementById("saveProfileBtn").addEventListener("click", () => {
+      const weightUnit = document.getElementById("weightUnit").value;
+      const heightUnit = document.getElementById("heightUnit").value;
+      const rawWeight = Number(document.getElementById("weight").value) || 82;
+      const rawHeight = Number(document.getElementById("height").value) || 180;
+
+      const weightKg = weightUnit === "lbs" ? rawWeight / 2.20462 : rawWeight;
+      const heightCm = heightUnit === "in" ? rawHeight * 2.54 : rawHeight;
+
       const next = {
         sex: document.getElementById("sex").value,
         age: Number(document.getElementById("age").value) || 40,
-        weight: Number(document.getElementById("weight").value) || 82,
-        height: Number(document.getElementById("height").value) || 180,
+        weight: weightKg,
+        height: heightCm,
+        weightUnit,
+        heightUnit,
         activity: Number(document.getElementById("activity").value) || 1.55,
         goalMode: Number(document.getElementById("goalMode").value) || 0
       };
