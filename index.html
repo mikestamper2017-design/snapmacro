@@ -135,6 +135,14 @@
 
     .btn:disabled { opacity: 0.55; cursor: not-allowed; }
 
+    .quick-add-form {
+      display: none;
+      margin-top: 14px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+    }
+    .quick-add-form.open { display: block; }
+
     .banner {
       display: none;
       padding: 12px 14px;
@@ -182,13 +190,13 @@
     .form-grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 12px;
+      gap: 10px;
     }
 
-    .field { margin-bottom: 12px; }
+    .field { margin-bottom: 10px; }
     .field label {
       display: block;
-      font-size: 0.78rem;
+      font-size: 0.76rem;
       font-weight: 600;
       color: var(--muted);
       margin-bottom: 4px;
@@ -294,8 +302,38 @@
         <input id="photoInput" type="file" accept="image/*" capture="environment" style="display:none;" />
         <div class="btn-row">
           <button id="scanBtn" class="btn btn-primary" type="button">📸 Scan Meal</button>
-          <button id="demoBtn" class="btn" type="button">✨ Demo Estimate</button>
+          <button id="quickAddToggleBtn" class="btn" type="button">⌨️ Quick Add</button>
         </div>
+
+        <form id="quickAddForm" class="quick-add-form">
+          <div class="field">
+            <label for="qaName">Meal / Snack Name</label>
+            <input id="qaName" type="text" placeholder="e.g., Greek yogurt & berries" required />
+          </div>
+          <div class="form-grid">
+            <div class="field">
+              <label for="qaCals">Calories (kcal)</label>
+              <input id="qaCals" type="number" min="0" placeholder="250" required />
+            </div>
+            <div class="field">
+              <label for="qaProtein">Protein (g)</label>
+              <input id="qaProtein" type="number" min="0" placeholder="20" />
+            </div>
+            <div class="field">
+              <label for="qaCarbs">Carbs (g)</label>
+              <input id="qaCarbs" type="number" min="0" placeholder="22" />
+            </div>
+            <div class="field">
+              <label for="qaFat">Fat (g)</label>
+              <input id="qaFat" type="number" min="0" placeholder="8" />
+            </div>
+          </div>
+          <div class="btn-row">
+            <button id="qaCancelBtn" class="btn" type="button">Cancel</button>
+            <button class="btn btn-primary" type="submit">Add Entry</button>
+          </div>
+        </form>
+
         <div id="scanStatus" class="status-line"></div>
       </div>
 
@@ -499,7 +537,12 @@
           throw new Error(data?.error?.message || data?.error || `Server error (${res.status})`);
         }
 
-        const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+        const text =
+          data?.outputs?.find(o => o.type === "text")?.text ||
+          data?.output?.find(o => o.type === "text")?.text ||
+          data?.candidates?.[0]?.content?.parts?.[0]?.text ||
+          "";
+
         if (!text) {
           throw new Error("Empty response from AI. Try another photo.");
         }
@@ -573,7 +616,7 @@
 
       const listEl = document.getElementById("mealList");
       if (!meals.length) {
-        listEl.innerHTML = `<div class="empty">No meals logged today. Tap <strong>Scan Meal</strong> to start.</div>`;
+        listEl.innerHTML = `<div class="empty">No meals logged today. Tap <strong>Scan Meal</strong> or <strong>Quick Add</strong> to start.</div>`;
       } else {
         listEl.innerHTML = meals.map(m => `
           <div class="meal-item">
@@ -589,7 +632,6 @@
         `).join("");
       }
 
-      // Weekly report
       const weeklyEl = document.getElementById("weeklyList");
       const rows = [];
       for (let i = 0; i < 7; i++) {
@@ -603,7 +645,6 @@
       }
       weeklyEl.innerHTML = rows.join("");
 
-      // Profile fields
       document.getElementById("sex").value = profile.sex;
       document.getElementById("age").value = profile.age;
       document.getElementById("weight").value = profile.weight;
@@ -620,7 +661,7 @@
       render();
     };
 
-    // Events
+    // Scan Meal
     document.getElementById("scanBtn").addEventListener("click", () => {
       document.getElementById("photoInput").value = "";
       document.getElementById("photoInput").click();
@@ -631,14 +672,41 @@
       if (file) analyzeMealPhoto(file);
     });
 
-    document.getElementById("demoBtn").addEventListener("click", () => {
-      showError("");
-      addMealFromEstimate({
-        items: [{ name: "Grilled Chicken Bowl" }, { name: "Avocado & Rice" }],
-        totals: { calories: 580, protein: 46, carbs: 52, fat: 20 }
-      });
+    // Quick Add Manual Entry
+    const quickAddForm = document.getElementById("quickAddForm");
+    document.getElementById("quickAddToggleBtn").addEventListener("click", () => {
+      quickAddForm.classList.toggle("open");
+      if (quickAddForm.classList.contains("open")) {
+        document.getElementById("qaName").focus();
+      }
     });
 
+    document.getElementById("qaCancelBtn").addEventListener("click", () => {
+      quickAddForm.reset();
+      quickAddForm.classList.remove("open");
+    });
+
+    quickAddForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      showError("");
+      const name = document.getElementById("qaName").value.trim() || "Quick Entry";
+      addMealFromEstimate({
+        items: [{ name }],
+        totals: {
+          calories: Number(document.getElementById("qaCals").value) || 0,
+          protein: Number(document.getElementById("qaProtein").value) || 0,
+          carbs: Number(document.getElementById("qaCarbs").value) || 0,
+          fat: Number(document.getElementById("qaFat").value) || 0
+        }
+      });
+      quickAddForm.reset();
+      quickAddForm.classList.remove("open");
+      const status = document.getElementById("scanStatus");
+      status.textContent = "Entry added!";
+      setTimeout(() => { status.textContent = ""; }, 2000);
+    });
+
+    // Profile
     document.getElementById("saveProfileBtn").addEventListener("click", () => {
       const next = {
         sex: document.getElementById("sex").value,
@@ -662,6 +730,7 @@
       render();
     });
 
+    // Tabs
     document.querySelectorAll("nav.bottom-nav button").forEach(btn => {
       btn.addEventListener("click", () => {
         const target = btn.dataset.tab;
