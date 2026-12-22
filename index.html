@@ -296,14 +296,36 @@
     .empty { text-align: center; color: var(--muted); font-size: 0.88rem; padding: 18px 8px; }
 
     .day-row {
+      width: 100%;
+      border: none;
+      background: none;
+      color: var(--text);
+      text-align: left;
+      cursor: pointer;
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding: 10px 0;
+      padding: 11px 4px;
       border-bottom: 1px solid var(--border);
       font-size: 0.88rem;
     }
     .day-row:last-child { border-bottom: none; }
+    .day-row.selected {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border-radius: 10px;
+      padding-left: 10px;
+      padding-right: 10px;
+      border-bottom-color: transparent;
+    }
+
+    .day-detail-card {
+      display: none;
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+    }
+    .day-detail-card.open { display: block; }
 
     nav.bottom-nav {
       position: fixed;
@@ -471,6 +493,14 @@
       <div class="card">
         <h2>Last 7 Days</h2>
         <div id="weeklyList"></div>
+        <div id="dayDetailPanel" class="day-detail-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+            <strong id="dayDetailTitle"></strong>
+            <button id="closeDayDetailBtn" class="delete-btn" type="button">Close</button>
+          </div>
+          <div id="dayDetailSummary" class="meal-meta" style="margin-bottom:8px;"></div>
+          <div id="dayDetailMeals"></div>
+        </div>
       </div>
       <div class="card">
         <h2>Data</h2>
@@ -557,7 +587,6 @@
     const PHOTO_DB_NAME = "snapmacro_photos_v1";
     const PHOTO_STORE = "photos";
 
-    // Use LOCAL calendar date (YYYY-MM-DD), never UTC toISOString
     function getLocalDateKey(date = new Date()) {
       const y = date.getFullYear();
       const m = String(date.getMonth() + 1).padStart(2, "0");
@@ -570,8 +599,8 @@
     const defaultProfile = {
       sex: "male",
       age: 40,
-      weight: 82,       // always stored in kg
-      height: 180,      // always stored in cm
+      weight: 82,
+      height: 180,
       weightUnit: "kg",
       heightUnit: "cm",
       activity: 1.55,
@@ -580,7 +609,8 @@
 
     let logsCache = loadLogsFromStorage();
     let activeObjectUrls = [];
-    let pendingPhotoDraft = null; // { blob, previewUrl, dateKey, time }
+    let pendingPhotoDraft = null;
+    let selectedReportDate = null;
 
     function loadProfile() {
       try {
@@ -614,12 +644,11 @@
       logsCache = logs;
       try {
         localStorage.setItem(STORAGE_LOGS, JSON.stringify(logs));
-      } catch (err) {
+      } catch {
         showError("Could not save meal log to browser storage.");
       }
     }
 
-    // IndexedDB helpers for in-app meal photos (isolated from Apple Photos)
     function openPhotoDB() {
       return new Promise((resolve, reject) => {
         if (!("indexedDB" in window)) {
@@ -759,12 +788,7 @@
         : "Logged Meal";
 
       const previewUrl = URL.createObjectURL(photoResult.blob);
-      pendingPhotoDraft = {
-        blob: photoResult.blob,
-        previewUrl,
-        dateKey,
-        time
-      };
+      pendingPhotoDraft = { blob: photoResult.blob, previewUrl, dateKey, time };
 
       document.getElementById("reviewThumb").src = previewUrl;
       document.getElementById("revTitle").value = title;
@@ -871,10 +895,9 @@
 
     function addMealEntry(entry, targetDateKey = todayKey()) {
       const logs = loadLogsFromStorage();
-      const merged = Object.keys(logsCache).length ? { ...logs, ...logsCache } : logs;
-      merged[targetDateKey] = Array.isArray(merged[targetDateKey]) ? merged[targetDateKey] : [];
-      merged[targetDateKey].unshift(entry);
-      saveLogs(merged);
+      logs[targetDateKey] = Array.isArray(logs[targetDateKey]) ? logs[targetDateKey] : [];
+      logs[targetDateKey].unshift(entry);
+      saveLogs(logs);
       render();
     }
 
@@ -884,6 +907,69 @@
         .replace(/</g, "&lt;")
         .replace(/>/g, "&gt;")
         .replace(/"/g, "&quot;");
+    }
+
+    async function buildMealRowsHtml(meals, dateKey) {
+      const thumbs = await Promise.all(
+        meals.map(async (m) => {
+          if (!m.hasPhoto) return null;
+          const blob = await getPhotoBlob(m.id);
+          if (!blob) return null;
+          const url = URL.createObjectURL(blob);
+          activeObjectUrls.push(url);
+          return url;
+        })
+      );
+
+      return meals.map((m, idx) => `
+        <div class="meal-item">
+          <div class="meal-left">
+            ${thumbs[idx] ? `<img class="meal-thumb" src="${thumbs[idx]}" alt="${escapeHtml(m.title)}" />` : ""}
+            <div>
+              <div class="meal-title">${escapeHtml(m.title)}</div>
+              <div class="meal-meta">${escapeHtml(m.time)} · P ${m.protein}g · C ${m.carbs}g · F ${m.fat}g</div>
+            </div>
+          </div>
+          <div class="meal-right">
+            <div class="meal-cals">${m.calories} kcal</div>
+            <button class="delete-btn" onclick="deleteMeal(${m.id}, '${dateKey}')">Remove</button>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    async function renderDayDetail(dateKey, logs) {
+      const panel = document.getElementById("dayDetailPanel");
+      if (!dateKey) {
+        panel.classList.remove("open");
+        return;
+      }
+
+      const meals = Array.isArray(logs[dateKey]) ? logs[dateKey] : [];
+      const [y, m, d] = dateKey.split("-").map(Number);
+      const displayDate = new Date(y, m - 1, d).toLocaleDateString(undefined, {
+        weekday: "long", month: "short", day: "numeric"
+      });
+
+      const sum = meals.reduce((acc, item) => ({
+        calories: acc.calories + (Number(item.calories) || 0),
+        protein: acc.protein + (Number(item.protein) || 0),
+        carbs: acc.carbs + (Number(item.carbs) || 0),
+        fat: acc.fat + (Number(item.fat) || 0)
+      }), { calories: 0, protein: 0, carbs: 0, fat: 0 });
+
+      document.getElementById("dayDetailTitle").textContent = displayDate;
+      document.getElementById("dayDetailSummary").textContent =
+        `${sum.calories} kcal · P ${sum.protein}g · C ${sum.carbs}g · F ${sum.fat}g`;
+
+      const container = document.getElementById("dayDetailMeals");
+      if (!meals.length) {
+        container.innerHTML = `<div class="empty">No meals logged on this day.</div>`;
+      } else {
+        container.innerHTML = await buildMealRowsHtml(meals, dateKey);
+      }
+
+      panel.classList.add("open");
     }
 
     async function render() {
@@ -919,7 +1005,6 @@
       document.getElementById("todayF").textContent = `${sum.fat}g`;
       document.getElementById("goalF").textContent = `${targets.fat}g`;
 
-      // Revoke old object URLs before rebuilding list
       activeObjectUrls.forEach(url => URL.revokeObjectURL(url));
       activeObjectUrls = [];
 
@@ -927,37 +1012,7 @@
       if (!meals.length) {
         listEl.innerHTML = `<div class="empty">No meals logged today. Tap <strong>Scan Meal</strong> or <strong>Quick Add</strong> to start.</div>`;
       } else {
-        const thumbs = await Promise.all(
-          meals.map(async (m) => {
-            if (!m.hasPhoto) return null;
-            const blob = await getPhotoBlob(m.id);
-            if (!blob) return null;
-            const url = URL.createObjectURL(blob);
-            activeObjectUrls.push(url);
-            return url;
-          })
-        );
-
-        listEl.innerHTML = meals.map((m, idx) => {
-          const thumbHtml = thumbs[idx]
-            ? `<img class="meal-thumb" src="${thumbs[idx]}" alt="${escapeHtml(m.title)}" />`
-            : "";
-          return `
-            <div class="meal-item">
-              <div class="meal-left">
-                ${thumbHtml}
-                <div>
-                  <div class="meal-title">${escapeHtml(m.title)}</div>
-                  <div class="meal-meta">${escapeHtml(m.time)} · P ${m.protein}g · C ${m.carbs}g · F ${m.fat}g</div>
-                </div>
-              </div>
-              <div class="meal-right">
-                <div class="meal-cals">${m.calories} kcal</div>
-                <button class="delete-btn" onclick="deleteMeal(${m.id})">Remove</button>
-              </div>
-            </div>
-          `;
-        }).join("");
+        listEl.innerHTML = await buildMealRowsHtml(meals, currentKey);
       }
 
       const weeklyEl = document.getElementById("weeklyList");
@@ -969,9 +1024,16 @@
         const dayMeals = Array.isArray(logs[key]) ? logs[key] : [];
         const dayCals = dayMeals.reduce((s, m) => s + (Number(m.calories) || 0), 0);
         const label = i === 0 ? "Today" : d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
-        rows.push(`<div class="day-row"><span>${label}</span><strong>${dayCals} kcal</strong></div>`);
+        const selectedClass = selectedReportDate === key ? " selected" : "";
+        rows.push(`<button class="day-row${selectedClass}" type="button" data-date="${key}"><span>${label}</span><strong>${dayCals} kcal</strong></button>`);
       }
       weeklyEl.innerHTML = rows.join("");
+
+      if (selectedReportDate) {
+        await renderDayDetail(selectedReportDate, logs);
+      } else {
+        document.getElementById("dayDetailPanel").classList.remove("open");
+      }
 
       document.getElementById("sex").value = profile.sex;
       document.getElementById("age").value = profile.age;
@@ -989,16 +1051,27 @@
       document.getElementById("goalMode").value = String(profile.goalMode);
     }
 
-    window.deleteMeal = async function(id) {
+    document.getElementById("weeklyList").addEventListener("click", async (e) => {
+      const row = e.target.closest(".day-row");
+      if (!row) return;
+      const dateKey = row.dataset.date;
+      selectedReportDate = selectedReportDate === dateKey ? null : dateKey;
+      await render();
+    });
+
+    document.getElementById("closeDayDetailBtn").addEventListener("click", async () => {
+      selectedReportDate = null;
+      await render();
+    });
+
+    window.deleteMeal = async function(id, dateKey = todayKey()) {
       const logs = loadLogsFromStorage();
-      const key = todayKey();
-      logs[key] = (logs[key] || []).filter(m => m.id !== id);
+      logs[dateKey] = (logs[dateKey] || []).filter(m => m.id !== id);
       saveLogs(logs);
       await deletePhotoBlob(id);
       render();
     };
 
-    // Review Panel Actions
     document.getElementById("revDiscardBtn").addEventListener("click", () => {
       clearPendingDraft();
       document.getElementById("scanStatus").textContent = "";
@@ -1039,7 +1112,6 @@
       }
     });
 
-    // Unit conversion on toggle
     document.getElementById("weightUnit").addEventListener("change", (e) => {
       const input = document.getElementById("weight");
       const val = Number(input.value);
@@ -1058,7 +1130,6 @@
         : Math.round(val * 2.54 * 2) / 2;
     });
 
-    // Scan Meal
     document.getElementById("scanBtn").addEventListener("click", () => {
       document.getElementById("photoInput").value = "";
       document.getElementById("photoInput").click();
@@ -1069,7 +1140,6 @@
       if (file) analyzeMealPhoto(file);
     });
 
-    // Quick Add Manual + AI Estimate
     const quickAddForm = document.getElementById("quickAddForm");
     document.getElementById("quickAddToggleBtn").addEventListener("click", () => {
       quickAddForm.classList.toggle("open");
@@ -1107,7 +1177,6 @@
       setTimeout(() => { status.textContent = ""; }, 2000);
     });
 
-    // Profile
     document.getElementById("saveProfileBtn").addEventListener("click", () => {
       const weightUnit = document.getElementById("weightUnit").value;
       const heightUnit = document.getElementById("heightUnit").value;
@@ -1144,7 +1213,6 @@
       render();
     });
 
-    // Tabs
     document.querySelectorAll("nav.bottom-nav button").forEach(btn => {
       btn.addEventListener("click", () => {
         const target = btn.dataset.tab;
@@ -1153,7 +1221,6 @@
       });
     });
 
-    // Flush state when iOS backgrounds or closes the PWA
     function flushOnBackground() {
       try {
         localStorage.setItem(STORAGE_LOGS, JSON.stringify(logsCache));
