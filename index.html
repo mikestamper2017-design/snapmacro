@@ -327,6 +327,8 @@
     }
     .day-detail-card.open { display: block; }
 
+    .stack-gap { display: grid; gap: 10px; }
+
     nav.bottom-nav {
       position: fixed;
       bottom: 0;
@@ -491,6 +493,13 @@
     <!-- REPORTS TAB -->
     <section id="tab-reports" class="tab-panel">
       <div class="card">
+        <h2>Browse History</h2>
+        <div class="field" style="margin-bottom: 0;">
+          <label for="reportDatePicker">Jump to any date</label>
+          <input id="reportDatePicker" type="date" />
+        </div>
+      </div>
+      <div class="card">
         <h2>Last 7 Days</h2>
         <div id="weeklyList"></div>
         <div id="dayDetailPanel" class="day-detail-card">
@@ -504,7 +513,15 @@
       </div>
       <div class="card">
         <h2>Data</h2>
-        <button id="clearTodayBtn" class="btn" type="button" style="color: var(--danger);">Clear Today's Meals</button>
+        <input id="importJsonInput" type="file" accept="application/json,.json" style="display:none;" />
+        <div class="stack-gap">
+          <div class="btn-row">
+            <button id="exportJsonBtn" class="btn btn-soft" type="button" style="margin-bottom: 0;">⬇️ Export JSON</button>
+            <button id="importJsonBtn" class="btn" type="button">⬆️ Import JSON</button>
+          </div>
+          <button id="clearTodayBtn" class="btn" type="button" style="color: var(--danger);">Clear Today's Meals</button>
+        </div>
+        <div id="exportStatus" class="status-line"></div>
       </div>
     </section>
 
@@ -702,6 +719,20 @@
         });
       } catch {
         // ignore
+      }
+    }
+
+    async function countStoredPhotos() {
+      try {
+        const db = await openPhotoDB();
+        return await new Promise((resolve) => {
+          const tx = db.transaction(PHOTO_STORE, "readonly");
+          const req = tx.objectStore(PHOTO_STORE).count();
+          req.onsuccess = () => resolve(req.result || 0);
+          req.onerror = () => resolve(0);
+        });
+      } catch {
+        return 0;
       }
     }
 
@@ -948,7 +979,7 @@
       const meals = Array.isArray(logs[dateKey]) ? logs[dateKey] : [];
       const [y, m, d] = dateKey.split("-").map(Number);
       const displayDate = new Date(y, m - 1, d).toLocaleDateString(undefined, {
-        weekday: "long", month: "short", day: "numeric"
+        weekday: "long", month: "short", day: "numeric", year: "numeric"
       });
 
       const sum = meals.reduce((acc, item) => ({
@@ -1015,6 +1046,10 @@
         listEl.innerHTML = await buildMealRowsHtml(meals, currentKey);
       }
 
+      const pickerEl = document.getElementById("reportDatePicker");
+      pickerEl.max = currentKey;
+      pickerEl.value = selectedReportDate || "";
+
       const weeklyEl = document.getElementById("weeklyList");
       const rows = [];
       for (let i = 0; i < 7; i++) {
@@ -1051,6 +1086,11 @@
       document.getElementById("goalMode").value = String(profile.goalMode);
     }
 
+    document.getElementById("reportDatePicker").addEventListener("change", async (e) => {
+      selectedReportDate = e.target.value || null;
+      await render();
+    });
+
     document.getElementById("weeklyList").addEventListener("click", async (e) => {
       const row = e.target.closest(".day-row");
       if (!row) return;
@@ -1062,6 +1102,131 @@
     document.getElementById("closeDayDetailBtn").addEventListener("click", async () => {
       selectedReportDate = null;
       await render();
+    });
+
+    document.getElementById("exportJsonBtn").addEventListener("click", async () => {
+      const btn = document.getElementById("exportJsonBtn");
+      const status = document.getElementById("exportStatus");
+      btn.disabled = true;
+
+      try {
+        const logs = loadLogsFromStorage();
+        const profile = loadProfile();
+        const photoCount = await countStoredPhotos();
+        const dateKeys = Object.keys(logs).sort();
+        const totalMeals = dateKeys.reduce(
+          (sum, key) => sum + (Array.isArray(logs[key]) ? logs[key].length : 0),
+          0
+        );
+
+        const payload = {
+          app: "SnapMacro",
+          exportedAt: new Date().toISOString(),
+          dateRange: {
+            from: dateKeys[0] || null,
+            to: dateKeys[dateKeys.length - 1] || null,
+            daysLogged: dateKeys.length,
+            totalMeals
+          },
+          storedPhotoCountInIndexedDB: photoCount,
+          profile,
+          logs
+        };
+
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        const stamp = todayKey();
+        a.href = url;
+        a.download = `snapmacro-backup-${stamp}.json`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+        status.textContent = `Exported ${dateKeys.length} days (${totalMeals} meals).`;
+        setTimeout(() => { status.textContent = ""; }, 4000);
+      } catch (err) {
+        showError(err?.message || "Failed to export backup.");
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    document.getElementById("importJsonBtn").addEventListener("click", () => {
+      showError("");
+      const input = document.getElementById("importJsonInput");
+      input.value = "";
+      input.click();
+    });
+
+    document.getElementById("importJsonInput").addEventListener("change", async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+
+      const status = document.getElementById("exportStatus");
+      try {
+        const rawText = await file.text();
+        const parsed = JSON.parse(rawText);
+        const incomingLogs = parsed && typeof parsed.logs === "object" && parsed.logs !== null
+          ? parsed.logs
+          : (parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : null);
+
+        if (!incomingLogs) {
+          throw new Error("Backup file does not contain valid meal logs.");
+        }
+
+        const currentLogs = loadLogsFromStorage();
+        const merged = { ...currentLogs };
+        let addedMeals = 0;
+        let touchedDays = 0;
+
+        for (const [dateKey, entries] of Object.entries(incomingLogs)) {
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey) || !Array.isArray(entries)) continue;
+          const existing = Array.isArray(merged[dateKey]) ? merged[dateKey] : [];
+          const existingIds = new Set(existing.map(m => String(m.id)));
+          const sanitized = entries
+            .filter(m => m && typeof m === "object")
+            .map((m, idx) => ({
+              id: m.id ?? `${dateKey}-${idx}-${Date.now()}`,
+              time: String(m.time || ""),
+              title: String(m.title || "Logged Meal"),
+              calories: Math.max(0, Math.round(Number(m.calories) || 0)),
+              protein: Math.max(0, Math.round(Number(m.protein) || 0)),
+              carbs: Math.max(0, Math.round(Number(m.carbs) || 0)),
+              fat: Math.max(0, Math.round(Number(m.fat) || 0)),
+              hasPhoto: Boolean(m.hasPhoto)
+            }));
+
+          const newForDay = sanitized.filter(m => !existingIds.has(String(m.id)));
+          if (newForDay.length > 0 || !merged[dateKey]) {
+            touchedDays += 1;
+          }
+          addedMeals += newForDay.length;
+          merged[dateKey] = [...existing, ...newForDay];
+        }
+
+        saveLogs(merged);
+
+        if (parsed.profile && typeof parsed.profile === "object") {
+          const restoredProfile = {
+            ...defaultProfile,
+            ...parsed.profile,
+            weight: Number(parsed.profile.weight) || defaultProfile.weight,
+            height: Number(parsed.profile.height) || defaultProfile.height,
+            age: Number(parsed.profile.age) || defaultProfile.age,
+            activity: Number(parsed.profile.activity) || defaultProfile.activity,
+            goalMode: Number(parsed.profile.goalMode) || 0
+          };
+          localStorage.setItem(STORAGE_PROFILE, JSON.stringify(restoredProfile));
+        }
+
+        await render();
+        status.textContent = `Imported ${addedMeals} new meal(s) across ${touchedDays} day(s).`;
+        setTimeout(() => { status.textContent = ""; }, 4500);
+      } catch (err) {
+        showError(err?.message || "Could not import JSON backup.");
+      }
     });
 
     window.deleteMeal = async function(id, dateKey = todayKey()) {
