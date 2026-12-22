@@ -152,13 +152,48 @@
 
     .btn:disabled { opacity: 0.55; cursor: not-allowed; }
 
-    .quick-add-form {
+    .quick-add-form,
+    .review-panel {
       display: none;
       margin-top: 14px;
       padding-top: 14px;
       border-top: 1px solid var(--border);
     }
-    .quick-add-form.open { display: block; }
+    .quick-add-form.open,
+    .review-panel.open { display: block; }
+
+    .review-header {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    .review-thumb {
+      width: 68px;
+      height: 68px;
+      object-fit: cover;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      flex-shrink: 0;
+      background: #f1f5f9;
+    }
+
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.86rem;
+      font-weight: 600;
+      margin-bottom: 12px;
+      cursor: pointer;
+    }
+
+    .checkbox-row input {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--accent);
+    }
 
     .banner {
       display: none;
@@ -189,7 +224,24 @@
     }
     .meal-item:last-child { border-bottom: none; padding-bottom: 0; }
 
-    .meal-title { font-weight: 600; font-size: 0.93rem; }
+    .meal-left {
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+      min-width: 0;
+    }
+
+    .meal-thumb {
+      width: 48px;
+      height: 48px;
+      object-fit: cover;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      flex-shrink: 0;
+      background: #f1f5f9;
+    }
+
+    .meal-title { font-weight: 600; font-size: 0.93rem; word-break: break-word; }
     .meal-meta { font-size: 0.78rem; color: var(--muted); margin-top: 2px; }
     .meal-right { text-align: right; white-space: nowrap; }
     .meal-cals { font-weight: 700; font-size: 0.95rem; }
@@ -334,6 +386,47 @@
           <button id="quickAddToggleBtn" class="btn" type="button">⌨️ Quick Add</button>
         </div>
 
+        <!-- Review & Edit AI Photo Estimate -->
+        <div id="reviewPanel" class="review-panel">
+          <div class="review-header">
+            <img id="reviewThumb" class="review-thumb" alt="Meal preview" />
+            <div>
+              <div style="font-weight: 700; font-size: 0.92rem;">Review AI Estimate</div>
+              <div style="font-size: 0.78rem; color: var(--muted);">Edit values before adding to today's log.</div>
+            </div>
+          </div>
+          <div class="field">
+            <label for="revTitle">Meal Description</label>
+            <input id="revTitle" type="text" />
+          </div>
+          <div class="form-grid">
+            <div class="field">
+              <label for="revCals">Calories (kcal)</label>
+              <input id="revCals" type="number" min="0" />
+            </div>
+            <div class="field">
+              <label for="revProtein">Protein (g)</label>
+              <input id="revProtein" type="number" min="0" />
+            </div>
+            <div class="field">
+              <label for="revCarbs">Carbs (g)</label>
+              <input id="revCarbs" type="number" min="0" />
+            </div>
+            <div class="field">
+              <label for="revFat">Fat (g)</label>
+              <input id="revFat" type="number" min="0" />
+            </div>
+          </div>
+          <label class="checkbox-row">
+            <input id="savePhotoCheckbox" type="checkbox" checked />
+            <span>Save meal photo in app (not in iPhone Photos)</span>
+          </label>
+          <div class="btn-row">
+            <button id="revDiscardBtn" class="btn" type="button">Discard</button>
+            <button id="revSaveBtn" class="btn btn-primary" type="button">Save to Today</button>
+          </div>
+        </div>
+
         <form id="quickAddForm" class="quick-add-form">
           <div class="field">
             <label for="qaName">Meal / Snack Description</label>
@@ -461,8 +554,18 @@
     const PROXY_URL = "https://snapmacro-api.mikestamper2017.workers.dev/";
     const STORAGE_LOGS = "snapmacro_logs_v1";
     const STORAGE_PROFILE = "snapmacro_profile_v1";
+    const PHOTO_DB_NAME = "snapmacro_photos_v1";
+    const PHOTO_STORE = "photos";
 
-    const todayKey = () => new Date().toISOString().slice(0, 10);
+    // Use LOCAL calendar date (YYYY-MM-DD), never UTC toISOString
+    function getLocalDateKey(date = new Date()) {
+      const y = date.getFullYear();
+      const m = String(date.getMonth() + 1).padStart(2, "0");
+      const d = String(date.getDate()).padStart(2, "0");
+      return `${y}-${m}-${d}`;
+    }
+
+    const todayKey = () => getLocalDateKey(new Date());
 
     const defaultProfile = {
       sex: "male",
@@ -474,6 +577,10 @@
       activity: 1.55,
       goalMode: 0
     };
+
+    let logsCache = loadLogsFromStorage();
+    let activeObjectUrls = [];
+    let pendingPhotoDraft = null; // { blob, previewUrl, dateKey, time }
 
     function loadProfile() {
       try {
@@ -494,16 +601,79 @@
       return { calories, protein, carbs, fat };
     }
 
-    function loadLogs() {
+    function loadLogsFromStorage() {
       try {
-        return JSON.parse(localStorage.getItem(STORAGE_LOGS) || "{}");
+        const parsed = JSON.parse(localStorage.getItem(STORAGE_LOGS) || "{}");
+        return parsed && typeof parsed === "object" ? parsed : {};
       } catch {
         return {};
       }
     }
 
     function saveLogs(logs) {
-      localStorage.setItem(STORAGE_LOGS, JSON.stringify(logs));
+      logsCache = logs;
+      try {
+        localStorage.setItem(STORAGE_LOGS, JSON.stringify(logs));
+      } catch (err) {
+        showError("Could not save meal log to browser storage.");
+      }
+    }
+
+    // IndexedDB helpers for in-app meal photos (isolated from Apple Photos)
+    function openPhotoDB() {
+      return new Promise((resolve, reject) => {
+        if (!("indexedDB" in window)) {
+          reject(new Error("IndexedDB not supported."));
+          return;
+        }
+        const req = indexedDB.open(PHOTO_DB_NAME, 1);
+        req.onupgradeneeded = (e) => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains(PHOTO_STORE)) {
+            db.createObjectStore(PHOTO_STORE);
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function savePhotoBlob(mealId, blob) {
+      const db = await openPhotoDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(PHOTO_STORE, "readwrite");
+        tx.objectStore(PHOTO_STORE).put(blob, String(mealId));
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    async function getPhotoBlob(mealId) {
+      try {
+        const db = await openPhotoDB();
+        return await new Promise((resolve) => {
+          const tx = db.transaction(PHOTO_STORE, "readonly");
+          const req = tx.objectStore(PHOTO_STORE).get(String(mealId));
+          req.onsuccess = () => resolve(req.result || null);
+          req.onerror = () => resolve(null);
+        });
+      } catch {
+        return null;
+      }
+    }
+
+    async function deletePhotoBlob(mealId) {
+      try {
+        const db = await openPhotoDB();
+        await new Promise((resolve) => {
+          const tx = db.transaction(PHOTO_STORE, "readwrite");
+          tx.objectStore(PHOTO_STORE).delete(String(mealId));
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => resolve();
+        });
+      } catch {
+        // ignore
+      }
     }
 
     function showError(msg) {
@@ -517,7 +687,7 @@
       el.classList.add("show");
     }
 
-    function compressImageToJpegBase64(file, maxSide = 800, quality = 0.78) {
+    function compressImage(file, maxSide = 800, quality = 0.75) {
       return new Promise((resolve, reject) => {
         const reader = new FileReader();
         reader.onerror = () => reject(new Error("Could not read image file."));
@@ -536,8 +706,20 @@
             canvas.height = height;
             const ctx = canvas.getContext("2d");
             ctx.drawImage(img, 0, 0, width, height);
+
             const dataUrl = canvas.toDataURL("image/jpeg", quality);
-            resolve(dataUrl.split(",")[1]);
+            const base64 = dataUrl.split(",")[1];
+            canvas.toBlob(
+              (blob) => {
+                if (!blob) {
+                  reject(new Error("Could not compress photo."));
+                  return;
+                }
+                resolve({ base64, blob });
+              },
+              "image/jpeg",
+              quality
+            );
           };
           img.src = reader.result;
         };
@@ -559,21 +741,59 @@
       }
     }
 
+    function clearPendingDraft() {
+      if (pendingPhotoDraft?.previewUrl) {
+        URL.revokeObjectURL(pendingPhotoDraft.previewUrl);
+      }
+      pendingPhotoDraft = null;
+      document.getElementById("reviewPanel").classList.remove("open");
+      document.getElementById("reviewThumb").removeAttribute("src");
+    }
+
+    function openReviewPanel(parsed, photoResult, dateKey, time) {
+      clearPendingDraft();
+      const items = Array.isArray(parsed.items) ? parsed.items : [];
+      const totals = parsed.totals || {};
+      const title = items.length
+        ? items.map(i => i.name).filter(Boolean).slice(0, 3).join(", ")
+        : "Logged Meal";
+
+      const previewUrl = URL.createObjectURL(photoResult.blob);
+      pendingPhotoDraft = {
+        blob: photoResult.blob,
+        previewUrl,
+        dateKey,
+        time
+      };
+
+      document.getElementById("reviewThumb").src = previewUrl;
+      document.getElementById("revTitle").value = title;
+      document.getElementById("revCals").value = Math.round(Number(totals.calories) || 0);
+      document.getElementById("revProtein").value = Math.round(Number(totals.protein) || 0);
+      document.getElementById("revCarbs").value = Math.round(Number(totals.carbs) || 0);
+      document.getElementById("revFat").value = Math.round(Number(totals.fat) || 0);
+      document.getElementById("savePhotoCheckbox").checked = true;
+      document.getElementById("reviewPanel").classList.add("open");
+    }
+
     async function analyzeMealPhoto(file) {
       showError("");
+      clearPendingDraft();
       const status = document.getElementById("scanStatus");
       const scanBtn = document.getElementById("scanBtn");
       scanBtn.disabled = true;
       status.textContent = "Compressing photo…";
 
       try {
-        const imageBase64 = await compressImageToJpegBase64(file);
+        const compressed = await compressImage(file);
+        const capturedDateKey = todayKey();
+        const capturedTime = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
         status.textContent = "Analyzing meal with AI…";
 
         const res = await fetch(PROXY_URL, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ imageBase64, mimeType: "image/jpeg" })
+          body: JSON.stringify({ imageBase64: compressed.base64, mimeType: "image/jpeg" })
         });
 
         const data = await res.json().catch(() => ({}));
@@ -590,9 +810,8 @@
         if (!text) throw new Error("Empty response from AI. Try another photo.");
 
         const parsed = extractJsonFromText(text);
-        addMealFromEstimate(parsed);
-        status.textContent = "Meal logged!";
-        setTimeout(() => { status.textContent = ""; }, 2500);
+        openReviewPanel(parsed, compressed, capturedDateKey, capturedTime);
+        status.textContent = "Review and edit the estimate below, then save.";
       } catch (err) {
         status.textContent = "";
         showError(err?.message || "Failed to analyze photo.");
@@ -650,46 +869,41 @@
       }
     }
 
-    function addMealFromEstimate(parsed) {
-      const items = Array.isArray(parsed.items) ? parsed.items : [];
-      const totals = parsed.totals || {};
-      const title = items.length
-        ? items.map(i => i.name).filter(Boolean).slice(0, 3).join(", ")
-        : "Logged Meal";
-
-      const meal = {
-        id: Date.now(),
-        time: new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }),
-        title,
-        calories: Math.round(Number(totals.calories) || 0),
-        protein: Math.round(Number(totals.protein) || 0),
-        carbs: Math.round(Number(totals.carbs) || 0),
-        fat: Math.round(Number(totals.fat) || 0)
-      };
-
-      const logs = loadLogs();
-      const key = todayKey();
-      logs[key] = logs[key] || [];
-      logs[key].unshift(meal);
-      saveLogs(logs);
+    function addMealEntry(entry, targetDateKey = todayKey()) {
+      const logs = loadLogsFromStorage();
+      const merged = Object.keys(logsCache).length ? { ...logs, ...logsCache } : logs;
+      merged[targetDateKey] = Array.isArray(merged[targetDateKey]) ? merged[targetDateKey] : [];
+      merged[targetDateKey].unshift(entry);
+      saveLogs(merged);
       render();
     }
 
-    function render() {
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    async function render() {
       const profile = loadProfile();
       const targets = computeTargets(profile);
-      const logs = loadLogs();
-      const meals = logs[todayKey()] || [];
+      const logs = loadLogsFromStorage();
+      logsCache = logs;
+
+      const currentKey = todayKey();
+      const meals = Array.isArray(logs[currentKey]) ? logs[currentKey] : [];
 
       document.getElementById("headerDate").textContent = new Date().toLocaleDateString(undefined, {
         weekday: "short", month: "short", day: "numeric"
       });
 
       const sum = meals.reduce((acc, m) => ({
-        calories: acc.calories + m.calories,
-        protein: acc.protein + m.protein,
-        carbs: acc.carbs + m.carbs,
-        fat: acc.fat + m.fat
+        calories: acc.calories + (Number(m.calories) || 0),
+        protein: acc.protein + (Number(m.protein) || 0),
+        carbs: acc.carbs + (Number(m.carbs) || 0),
+        fat: acc.fat + (Number(m.fat) || 0)
       }), { calories: 0, protein: 0, carbs: 0, fat: 0 });
 
       document.getElementById("todayCals").textContent = sum.calories;
@@ -705,22 +919,45 @@
       document.getElementById("todayF").textContent = `${sum.fat}g`;
       document.getElementById("goalF").textContent = `${targets.fat}g`;
 
+      // Revoke old object URLs before rebuilding list
+      activeObjectUrls.forEach(url => URL.revokeObjectURL(url));
+      activeObjectUrls = [];
+
       const listEl = document.getElementById("mealList");
       if (!meals.length) {
         listEl.innerHTML = `<div class="empty">No meals logged today. Tap <strong>Scan Meal</strong> or <strong>Quick Add</strong> to start.</div>`;
       } else {
-        listEl.innerHTML = meals.map(m => `
-          <div class="meal-item">
-            <div>
-              <div class="meal-title">${m.title}</div>
-              <div class="meal-meta">${m.time} · P ${m.protein}g · C ${m.carbs}g · F ${m.fat}g</div>
+        const thumbs = await Promise.all(
+          meals.map(async (m) => {
+            if (!m.hasPhoto) return null;
+            const blob = await getPhotoBlob(m.id);
+            if (!blob) return null;
+            const url = URL.createObjectURL(blob);
+            activeObjectUrls.push(url);
+            return url;
+          })
+        );
+
+        listEl.innerHTML = meals.map((m, idx) => {
+          const thumbHtml = thumbs[idx]
+            ? `<img class="meal-thumb" src="${thumbs[idx]}" alt="${escapeHtml(m.title)}" />`
+            : "";
+          return `
+            <div class="meal-item">
+              <div class="meal-left">
+                ${thumbHtml}
+                <div>
+                  <div class="meal-title">${escapeHtml(m.title)}</div>
+                  <div class="meal-meta">${escapeHtml(m.time)} · P ${m.protein}g · C ${m.carbs}g · F ${m.fat}g</div>
+                </div>
+              </div>
+              <div class="meal-right">
+                <div class="meal-cals">${m.calories} kcal</div>
+                <button class="delete-btn" onclick="deleteMeal(${m.id})">Remove</button>
+              </div>
             </div>
-            <div class="meal-right">
-              <div class="meal-cals">${m.calories} kcal</div>
-              <button class="delete-btn" onclick="deleteMeal(${m.id})">Remove</button>
-            </div>
-          </div>
-        `).join("");
+          `;
+        }).join("");
       }
 
       const weeklyEl = document.getElementById("weeklyList");
@@ -728,9 +965,9 @@
       for (let i = 0; i < 7; i++) {
         const d = new Date();
         d.setDate(d.getDate() - i);
-        const key = d.toISOString().slice(0, 10);
-        const dayMeals = logs[key] || [];
-        const dayCals = dayMeals.reduce((s, m) => s + m.calories, 0);
+        const key = getLocalDateKey(d);
+        const dayMeals = Array.isArray(logs[key]) ? logs[key] : [];
+        const dayCals = dayMeals.reduce((s, m) => s + (Number(m.calories) || 0), 0);
         const label = i === 0 ? "Today" : d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
         rows.push(`<div class="day-row"><span>${label}</span><strong>${dayCals} kcal</strong></div>`);
       }
@@ -752,13 +989,55 @@
       document.getElementById("goalMode").value = String(profile.goalMode);
     }
 
-    window.deleteMeal = function(id) {
-      const logs = loadLogs();
+    window.deleteMeal = async function(id) {
+      const logs = loadLogsFromStorage();
       const key = todayKey();
       logs[key] = (logs[key] || []).filter(m => m.id !== id);
       saveLogs(logs);
+      await deletePhotoBlob(id);
       render();
     };
+
+    // Review Panel Actions
+    document.getElementById("revDiscardBtn").addEventListener("click", () => {
+      clearPendingDraft();
+      document.getElementById("scanStatus").textContent = "";
+    });
+
+    document.getElementById("revSaveBtn").addEventListener("click", async () => {
+      if (!pendingPhotoDraft) return;
+      const saveBtn = document.getElementById("revSaveBtn");
+      saveBtn.disabled = true;
+
+      try {
+        const mealId = Date.now();
+        const shouldSavePhoto = document.getElementById("savePhotoCheckbox").checked;
+        if (shouldSavePhoto && pendingPhotoDraft.blob) {
+          await savePhotoBlob(mealId, pendingPhotoDraft.blob);
+        }
+
+        const entry = {
+          id: mealId,
+          time: pendingPhotoDraft.time,
+          title: document.getElementById("revTitle").value.trim() || "Logged Meal",
+          calories: Math.max(0, Math.round(Number(document.getElementById("revCals").value) || 0)),
+          protein: Math.max(0, Math.round(Number(document.getElementById("revProtein").value) || 0)),
+          carbs: Math.max(0, Math.round(Number(document.getElementById("revCarbs").value) || 0)),
+          fat: Math.max(0, Math.round(Number(document.getElementById("revFat").value) || 0)),
+          hasPhoto: Boolean(shouldSavePhoto && pendingPhotoDraft.blob)
+        };
+
+        addMealEntry(entry, pendingPhotoDraft.dateKey);
+        clearPendingDraft();
+        const status = document.getElementById("scanStatus");
+        status.textContent = "Meal logged!";
+        setTimeout(() => { status.textContent = ""; }, 2500);
+      } catch (err) {
+        showError(err?.message || "Failed to save meal.");
+      } finally {
+        saveBtn.disabled = false;
+      }
+    });
 
     // Unit conversion on toggle
     document.getElementById("weightUnit").addEventListener("change", (e) => {
@@ -810,16 +1089,17 @@
     quickAddForm.addEventListener("submit", (e) => {
       e.preventDefault();
       showError("");
-      const name = document.getElementById("qaName").value.trim() || "Quick Entry";
-      addMealFromEstimate({
-        items: [{ name }],
-        totals: {
-          calories: Number(document.getElementById("qaCals").value) || 0,
-          protein: Number(document.getElementById("qaProtein").value) || 0,
-          carbs: Number(document.getElementById("qaCarbs").value) || 0,
-          fat: Number(document.getElementById("qaFat").value) || 0
-        }
-      });
+      const entry = {
+        id: Date.now(),
+        time: new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }),
+        title: document.getElementById("qaName").value.trim() || "Quick Entry",
+        calories: Math.max(0, Math.round(Number(document.getElementById("qaCals").value) || 0)),
+        protein: Math.max(0, Math.round(Number(document.getElementById("qaProtein").value) || 0)),
+        carbs: Math.max(0, Math.round(Number(document.getElementById("qaCarbs").value) || 0)),
+        fat: Math.max(0, Math.round(Number(document.getElementById("qaFat").value) || 0)),
+        hasPhoto: false
+      };
+      addMealEntry(entry, todayKey());
       quickAddForm.reset();
       quickAddForm.classList.remove("open");
       const status = document.getElementById("scanStatus");
@@ -854,10 +1134,13 @@
       setTimeout(() => { s.textContent = ""; }, 2000);
     });
 
-    document.getElementById("clearTodayBtn").addEventListener("click", () => {
-      const logs = loadLogs();
-      logs[todayKey()] = [];
+    document.getElementById("clearTodayBtn").addEventListener("click", async () => {
+      const logs = loadLogsFromStorage();
+      const key = todayKey();
+      const existing = Array.isArray(logs[key]) ? logs[key] : [];
+      logs[key] = [];
       saveLogs(logs);
+      await Promise.all(existing.filter(m => m.hasPhoto).map(m => deletePhotoBlob(m.id)));
       render();
     });
 
@@ -869,6 +1152,19 @@
         document.querySelectorAll(".tab-panel").forEach(p => p.classList.toggle("active", p.id === `tab-${target}`));
       });
     });
+
+    // Flush state when iOS backgrounds or closes the PWA
+    function flushOnBackground() {
+      try {
+        localStorage.setItem(STORAGE_LOGS, JSON.stringify(logsCache));
+      } catch {
+        // ignore
+      }
+    }
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "hidden") flushOnBackground();
+    });
+    window.addEventListener("pagehide", flushOnBackground);
 
     render();
   </script>
