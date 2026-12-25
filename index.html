@@ -152,48 +152,13 @@
 
     .btn:disabled { opacity: 0.55; cursor: not-allowed; }
 
-    .quick-add-form,
-    .review-panel {
+    .quick-add-form {
       display: none;
       margin-top: 14px;
       padding-top: 14px;
       border-top: 1px solid var(--border);
     }
-    .quick-add-form.open,
-    .review-panel.open { display: block; }
-
-    .review-header {
-      display: flex;
-      gap: 12px;
-      align-items: center;
-      margin-bottom: 12px;
-    }
-
-    .review-thumb {
-      width: 68px;
-      height: 68px;
-      object-fit: cover;
-      border-radius: 12px;
-      border: 1px solid var(--border);
-      flex-shrink: 0;
-      background: #f1f5f9;
-    }
-
-    .checkbox-row {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      font-size: 0.86rem;
-      font-weight: 600;
-      margin-bottom: 12px;
-      cursor: pointer;
-    }
-
-    .checkbox-row input {
-      width: 18px;
-      height: 18px;
-      accent-color: var(--accent);
-    }
+    .quick-add-form.open { display: block; }
 
     .banner {
       display: none;
@@ -224,24 +189,7 @@
     }
     .meal-item:last-child { border-bottom: none; padding-bottom: 0; }
 
-    .meal-left {
-      display: flex;
-      gap: 10px;
-      align-items: flex-start;
-      min-width: 0;
-    }
-
-    .meal-thumb {
-      width: 48px;
-      height: 48px;
-      object-fit: cover;
-      border-radius: 10px;
-      border: 1px solid var(--border);
-      flex-shrink: 0;
-      background: #f1f5f9;
-    }
-
-    .meal-title { font-weight: 600; font-size: 0.93rem; word-break: break-word; }
+    .meal-title { font-weight: 600; font-size: 0.93rem; }
     .meal-meta { font-size: 0.78rem; color: var(--muted); margin-top: 2px; }
     .meal-right { text-align: right; white-space: nowrap; }
     .meal-cals { font-weight: 700; font-size: 0.95rem; }
@@ -293,41 +241,80 @@
       font-size: 0.85rem;
     }
 
-    .empty { text-align: center; color: var(--muted); font-size: 0.88rem; padding: 18px 8px; }
-
-    .day-row {
-      width: 100%;
-      border: none;
-      background: none;
-      color: var(--text);
-      text-align: left;
-      cursor: pointer;
+    .toggle-row {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding: 11px 4px;
+      padding: 6px 0 10px;
+    }
+
+    .toggle-row .toggle-label { font-size: 0.92rem; font-weight: 600; }
+    .toggle-row .toggle-sub { font-size: 0.76rem; color: var(--muted); }
+
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 48px;
+      height: 28px;
+      flex-shrink: 0;
+    }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider {
+      position: absolute;
+      inset: 0;
+      background: #cbd5e1;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .slider::before {
+      content: "";
+      position: absolute;
+      width: 22px;
+      height: 22px;
+      left: 3px;
+      bottom: 3px;
+      background: #fff;
+      border-radius: 50%;
+      transition: transform 0.2s;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.2);
+    }
+    .switch input:checked + .slider { background: var(--accent); }
+    .switch input:checked + .slider::before { transform: translateX(20px); }
+
+    .coach-options { margin-top: 8px; padding-top: 12px; border-top: 1px solid var(--border); }
+    .coach-options.hidden { display: none; }
+
+    .coach-result {
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+      font-size: 0.9rem;
+    }
+    .coach-result h3 { font-size: 0.98rem; font-weight: 700; color: var(--accent); margin-bottom: 6px; }
+    .coach-result p { color: var(--text); margin-bottom: 10px; }
+    .coach-result .section-label {
+      font-size: 0.74rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin: 10px 0 4px;
+    }
+    .coach-result ul { padding-left: 18px; margin-bottom: 6px; }
+    .coach-result li { margin-bottom: 4px; }
+    .disclaimer { font-size: 0.72rem; color: var(--muted); margin-top: 10px; line-height: 1.35; }
+
+    .empty { text-align: center; color: var(--muted); font-size: 0.88rem; padding: 18px 8px; }
+
+    .day-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 0;
       border-bottom: 1px solid var(--border);
       font-size: 0.88rem;
     }
     .day-row:last-child { border-bottom: none; }
-    .day-row.selected {
-      background: var(--accent-soft);
-      color: var(--accent);
-      border-radius: 10px;
-      padding-left: 10px;
-      padding-right: 10px;
-      border-bottom-color: transparent;
-    }
-
-    .day-detail-card {
-      display: none;
-      margin-top: 12px;
-      padding-top: 12px;
-      border-top: 1px solid var(--border);
-    }
-    .day-detail-card.open { display: block; }
-
-    .stack-gap { display: grid; gap: 10px; }
 
     nav.bottom-nav {
       position: fixed;
@@ -410,47 +397,6 @@
           <button id="quickAddToggleBtn" class="btn" type="button">⌨️ Quick Add</button>
         </div>
 
-        <!-- Review & Edit AI Photo Estimate -->
-        <div id="reviewPanel" class="review-panel">
-          <div class="review-header">
-            <img id="reviewThumb" class="review-thumb" alt="Meal preview" />
-            <div>
-              <div style="font-weight: 700; font-size: 0.92rem;">Review AI Estimate</div>
-              <div style="font-size: 0.78rem; color: var(--muted);">Edit values before adding to today's log.</div>
-            </div>
-          </div>
-          <div class="field">
-            <label for="revTitle">Meal Description</label>
-            <input id="revTitle" type="text" />
-          </div>
-          <div class="form-grid">
-            <div class="field">
-              <label for="revCals">Calories (kcal)</label>
-              <input id="revCals" type="number" min="0" />
-            </div>
-            <div class="field">
-              <label for="revProtein">Protein (g)</label>
-              <input id="revProtein" type="number" min="0" />
-            </div>
-            <div class="field">
-              <label for="revCarbs">Carbs (g)</label>
-              <input id="revCarbs" type="number" min="0" />
-            </div>
-            <div class="field">
-              <label for="revFat">Fat (g)</label>
-              <input id="revFat" type="number" min="0" />
-            </div>
-          </div>
-          <label class="checkbox-row">
-            <input id="savePhotoCheckbox" type="checkbox" checked />
-            <span>Save meal photo in app (not in iPhone Photos)</span>
-          </label>
-          <div class="btn-row">
-            <button id="revDiscardBtn" class="btn" type="button">Discard</button>
-            <button id="revSaveBtn" class="btn btn-primary" type="button">Save to Today</button>
-          </div>
-        </div>
-
         <form id="quickAddForm" class="quick-add-form">
           <div class="field">
             <label for="qaName">Meal / Snack Description</label>
@@ -484,6 +430,13 @@
         <div id="scanStatus" class="status-line"></div>
       </div>
 
+      <!-- OPT-IN AI COACH CARD -->
+      <div id="coachCard" class="card" style="display:none;">
+        <h2>AI Health Coach</h2>
+        <button id="coachBtn" class="btn btn-soft" type="button" style="margin-bottom:0;">💬 Check In with Coach</button>
+        <div id="coachResult" class="coach-result" style="display:none;"></div>
+      </div>
+
       <div class="card">
         <h2>Today's Meals</h2>
         <div id="mealList"></div>
@@ -493,35 +446,12 @@
     <!-- REPORTS TAB -->
     <section id="tab-reports" class="tab-panel">
       <div class="card">
-        <h2>Browse History</h2>
-        <div class="field" style="margin-bottom: 0;">
-          <label for="reportDatePicker">Jump to any date</label>
-          <input id="reportDatePicker" type="date" />
-        </div>
-      </div>
-      <div class="card">
         <h2>Last 7 Days</h2>
         <div id="weeklyList"></div>
-        <div id="dayDetailPanel" class="day-detail-card">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-            <strong id="dayDetailTitle"></strong>
-            <button id="closeDayDetailBtn" class="delete-btn" type="button">Close</button>
-          </div>
-          <div id="dayDetailSummary" class="meal-meta" style="margin-bottom:8px;"></div>
-          <div id="dayDetailMeals"></div>
-        </div>
       </div>
       <div class="card">
         <h2>Data</h2>
-        <input id="importJsonInput" type="file" accept="application/json,.json" style="display:none;" />
-        <div class="stack-gap">
-          <div class="btn-row">
-            <button id="exportJsonBtn" class="btn btn-soft" type="button" style="margin-bottom: 0;">⬇️ Export JSON</button>
-            <button id="importJsonBtn" class="btn" type="button">⬆️ Import JSON</button>
-          </div>
-          <button id="clearTodayBtn" class="btn" type="button" style="color: var(--danger);">Clear Today's Meals</button>
-        </div>
-        <div id="exportStatus" class="status-line"></div>
+        <button id="clearTodayBtn" class="btn" type="button" style="color: var(--danger);">Clear Today's Meals</button>
       </div>
     </section>
 
@@ -579,9 +509,40 @@
             <option value="300">Build muscle (+300 kcal)</option>
           </select>
         </div>
-        <button id="saveProfileBtn" class="btn btn-primary" type="button">Save Targets</button>
-        <div id="profileStatus" class="status-line"></div>
       </div>
+
+      <div class="card">
+        <h2>AI Health Coach (Optional)</h2>
+        <div class="toggle-row">
+          <div>
+            <div class="toggle-label">Enable AI Coach</div>
+            <div class="toggle-sub">Reviews meals &amp; suggests tweaks and exercises</div>
+          </div>
+          <label class="switch">
+            <input id="coachEnabled" type="checkbox" />
+            <span class="slider"></span>
+          </label>
+        </div>
+        <div id="coachOptions" class="coach-options hidden">
+          <div class="field">
+            <label for="coachTone">Coaching Style</label>
+            <select id="coachTone">
+              <option value="encouraging">Encouraging</option>
+              <option value="funny">Funny</option>
+              <option value="strict">Strict</option>
+              <option value="direct">Direct &amp; Minimal</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="specificGoal">Specific Goal</label>
+            <input id="specificGoal" type="text" placeholder="e.g., lose belly fat, build upper arm strength" />
+          </div>
+          <p class="disclaimer">General fitness and nutrition suggestions only — not medical advice.</p>
+        </div>
+      </div>
+
+      <button id="saveProfileBtn" class="btn btn-primary" type="button">Save Targets &amp; Settings</button>
+      <div id="profileStatus" class="status-line"></div>
     </section>
   </main>
 
@@ -601,33 +562,22 @@
     const PROXY_URL = "https://snapmacro-api.mikestamper2017.workers.dev/";
     const STORAGE_LOGS = "snapmacro_logs_v1";
     const STORAGE_PROFILE = "snapmacro_profile_v1";
-    const PHOTO_DB_NAME = "snapmacro_photos_v1";
-    const PHOTO_STORE = "photos";
 
-    function getLocalDateKey(date = new Date()) {
-      const y = date.getFullYear();
-      const m = String(date.getMonth() + 1).padStart(2, "0");
-      const d = String(date.getDate()).padStart(2, "0");
-      return `${y}-${m}-${d}`;
-    }
-
-    const todayKey = () => getLocalDateKey(new Date());
+    const todayKey = () => new Date().toISOString().slice(0, 10);
 
     const defaultProfile = {
       sex: "male",
       age: 40,
-      weight: 82,
-      height: 180,
+      weight: 82,       // always stored in kg
+      height: 180,      // always stored in cm
       weightUnit: "kg",
       heightUnit: "cm",
       activity: 1.55,
-      goalMode: 0
+      goalMode: 0,
+      coachEnabled: false,
+      coachTone: "encouraging",
+      specificGoal: ""
     };
-
-    let logsCache = loadLogsFromStorage();
-    let activeObjectUrls = [];
-    let pendingPhotoDraft = null;
-    let selectedReportDate = null;
 
     function loadProfile() {
       try {
@@ -648,92 +598,16 @@
       return { calories, protein, carbs, fat };
     }
 
-    function loadLogsFromStorage() {
+    function loadLogs() {
       try {
-        const parsed = JSON.parse(localStorage.getItem(STORAGE_LOGS) || "{}");
-        return parsed && typeof parsed === "object" ? parsed : {};
+        return JSON.parse(localStorage.getItem(STORAGE_LOGS) || "{}");
       } catch {
         return {};
       }
     }
 
     function saveLogs(logs) {
-      logsCache = logs;
-      try {
-        localStorage.setItem(STORAGE_LOGS, JSON.stringify(logs));
-      } catch {
-        showError("Could not save meal log to browser storage.");
-      }
-    }
-
-    function openPhotoDB() {
-      return new Promise((resolve, reject) => {
-        if (!("indexedDB" in window)) {
-          reject(new Error("IndexedDB not supported."));
-          return;
-        }
-        const req = indexedDB.open(PHOTO_DB_NAME, 1);
-        req.onupgradeneeded = (e) => {
-          const db = e.target.result;
-          if (!db.objectStoreNames.contains(PHOTO_STORE)) {
-            db.createObjectStore(PHOTO_STORE);
-          }
-        };
-        req.onsuccess = () => resolve(req.result);
-        req.onerror = () => reject(req.error);
-      });
-    }
-
-    async function savePhotoBlob(mealId, blob) {
-      const db = await openPhotoDB();
-      return new Promise((resolve, reject) => {
-        const tx = db.transaction(PHOTO_STORE, "readwrite");
-        tx.objectStore(PHOTO_STORE).put(blob, String(mealId));
-        tx.oncomplete = () => resolve();
-        tx.onerror = () => reject(tx.error);
-      });
-    }
-
-    async function getPhotoBlob(mealId) {
-      try {
-        const db = await openPhotoDB();
-        return await new Promise((resolve) => {
-          const tx = db.transaction(PHOTO_STORE, "readonly");
-          const req = tx.objectStore(PHOTO_STORE).get(String(mealId));
-          req.onsuccess = () => resolve(req.result || null);
-          req.onerror = () => resolve(null);
-        });
-      } catch {
-        return null;
-      }
-    }
-
-    async function deletePhotoBlob(mealId) {
-      try {
-        const db = await openPhotoDB();
-        await new Promise((resolve) => {
-          const tx = db.transaction(PHOTO_STORE, "readwrite");
-          tx.objectStore(PHOTO_STORE).delete(String(mealId));
-          tx.oncomplete = () => resolve();
-          tx.onerror = () => resolve();
-        });
-      } catch {
-        // ignore
-      }
-    }
-
-    async function countStoredPhotos() {
-      try {
-        const db = await openPhotoDB();
-        return await new Promise((resolve) => {
-          const tx = db.transaction(PHOTO_STORE, "readonly");
-          const req = tx.objectStore(PHOTO_STORE).count();
-          req.onsuccess = () => resolve(req.result || 0);
-          req.onerror = () => resolve(0);
-        });
-      } catch {
-        return 0;
-      }
+      localStorage.setItem(STORAGE_LOGS, JSON.stringify(logs));
     }
 
     function showError(msg) {
@@ -747,7 +621,15 @@
       el.classList.add("show");
     }
 
-    function compressImage(file, maxSide = 800, quality = 0.75) {
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function compressImageToJpegBase64(file, maxSide = 800, quality = 0.78) {
       return new Promise((resolve, reject) => {
         const reader = new FileReader();
         reader.onerror = () => reject(new Error("Could not read image file."));
@@ -766,20 +648,8 @@
             canvas.height = height;
             const ctx = canvas.getContext("2d");
             ctx.drawImage(img, 0, 0, width, height);
-
             const dataUrl = canvas.toDataURL("image/jpeg", quality);
-            const base64 = dataUrl.split(",")[1];
-            canvas.toBlob(
-              (blob) => {
-                if (!blob) {
-                  reject(new Error("Could not compress photo."));
-                  return;
-                }
-                resolve({ base64, blob });
-              },
-              "image/jpeg",
-              quality
-            );
+            resolve(dataUrl.split(",")[1]);
           };
           img.src = reader.result;
         };
@@ -797,76 +667,45 @@
         if (start !== -1 && end > start) {
           return JSON.parse(cleaned.slice(start, end + 1));
         }
-        throw new Error("Could not parse nutrition JSON from AI response.");
+        throw new Error("Could not parse JSON from AI response.");
       }
     }
 
-    function clearPendingDraft() {
-      if (pendingPhotoDraft?.previewUrl) {
-        URL.revokeObjectURL(pendingPhotoDraft.previewUrl);
-      }
-      pendingPhotoDraft = null;
-      document.getElementById("reviewPanel").classList.remove("open");
-      document.getElementById("reviewThumb").removeAttribute("src");
-    }
-
-    function openReviewPanel(parsed, photoResult, dateKey, time) {
-      clearPendingDraft();
-      const items = Array.isArray(parsed.items) ? parsed.items : [];
-      const totals = parsed.totals || {};
-      const title = items.length
-        ? items.map(i => i.name).filter(Boolean).slice(0, 3).join(", ")
-        : "Logged Meal";
-
-      const previewUrl = URL.createObjectURL(photoResult.blob);
-      pendingPhotoDraft = { blob: photoResult.blob, previewUrl, dateKey, time };
-
-      document.getElementById("reviewThumb").src = previewUrl;
-      document.getElementById("revTitle").value = title;
-      document.getElementById("revCals").value = Math.round(Number(totals.calories) || 0);
-      document.getElementById("revProtein").value = Math.round(Number(totals.protein) || 0);
-      document.getElementById("revCarbs").value = Math.round(Number(totals.carbs) || 0);
-      document.getElementById("revFat").value = Math.round(Number(totals.fat) || 0);
-      document.getElementById("savePhotoCheckbox").checked = true;
-      document.getElementById("reviewPanel").classList.add("open");
+    function extractTextFromResponse(data) {
+      return (
+        data?.outputs?.find(o => o.type === "text")?.text ||
+        data?.output?.find(o => o.type === "text")?.text ||
+        data?.candidates?.[0]?.content?.parts?.[0]?.text ||
+        ""
+      );
     }
 
     async function analyzeMealPhoto(file) {
       showError("");
-      clearPendingDraft();
       const status = document.getElementById("scanStatus");
       const scanBtn = document.getElementById("scanBtn");
       scanBtn.disabled = true;
       status.textContent = "Compressing photo…";
 
       try {
-        const compressed = await compressImage(file);
-        const capturedDateKey = todayKey();
-        const capturedTime = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+        const imageBase64 = await compressImageToJpegBase64(file);
         status.textContent = "Analyzing meal with AI…";
 
         const res = await fetch(PROXY_URL, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ imageBase64: compressed.base64, mimeType: "image/jpeg" })
+          body: JSON.stringify({ imageBase64, mimeType: "image/jpeg" })
         });
 
         const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          throw new Error(data?.error?.message || data?.error || `Server error (${res.status})`);
-        }
+        if (!res.ok) throw new Error(data?.error?.message || data?.error || `Server error (${res.status})`);
 
-        const text =
-          data?.outputs?.find(o => o.type === "text")?.text ||
-          data?.output?.find(o => o.type === "text")?.text ||
-          data?.candidates?.[0]?.content?.parts?.[0]?.text ||
-          "";
-
+        const text = extractTextFromResponse(data);
         if (!text) throw new Error("Empty response from AI. Try another photo.");
 
-        const parsed = extractJsonFromText(text);
-        openReviewPanel(parsed, compressed, capturedDateKey, capturedTime);
-        status.textContent = "Review and edit the estimate below, then save.";
+        addMealFromEstimate(extractJsonFromText(text));
+        status.textContent = "Meal logged!";
+        setTimeout(() => { status.textContent = ""; }, 2500);
       } catch (err) {
         status.textContent = "";
         showError(err?.message || "Failed to analyze photo.");
@@ -896,20 +735,12 @@
         });
 
         const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          throw new Error(data?.error?.message || data?.error || `Server error (${res.status})`);
-        }
+        if (!res.ok) throw new Error(data?.error?.message || data?.error || `Server error (${res.status})`);
 
-        const text =
-          data?.outputs?.find(o => o.type === "text")?.text ||
-          data?.output?.find(o => o.type === "text")?.text ||
-          data?.candidates?.[0]?.content?.parts?.[0]?.text ||
-          "";
-
+        const text = extractTextFromResponse(data);
         if (!text) throw new Error("Empty response from AI.");
 
-        const parsed = extractJsonFromText(text);
-        const totals = parsed.totals || {};
+        const totals = extractJsonFromText(text).totals || {};
         document.getElementById("qaCals").value = Math.round(Number(totals.calories) || 0);
         document.getElementById("qaProtein").value = Math.round(Number(totals.protein) || 0);
         document.getElementById("qaCarbs").value = Math.round(Number(totals.carbs) || 0);
@@ -924,103 +755,124 @@
       }
     }
 
-    function addMealEntry(entry, targetDateKey = todayKey()) {
-      const logs = loadLogsFromStorage();
-      logs[targetDateKey] = Array.isArray(logs[targetDateKey]) ? logs[targetDateKey] : [];
-      logs[targetDateKey].unshift(entry);
+    async function runCoachCheckIn() {
+      showError("");
+      const profile = loadProfile();
+      const targets = computeTargets(profile);
+      const logs = loadLogs();
+      const meals = logs[todayKey()] || [];
+
+      const todayTotals = meals.reduce((acc, m) => ({
+        calories: acc.calories + m.calories,
+        protein: acc.protein + m.protein,
+        carbs: acc.carbs + m.carbs,
+        fat: acc.fat + m.fat
+      }), { calories: 0, protein: 0, carbs: 0, fat: 0 });
+
+      const weeklySummary = [];
+      for (let i = 0; i < 7; i++) {
+        const d = new Date();
+        d.setDate(d.getDate() - i);
+        const key = d.toISOString().slice(0, 10);
+        const dayMeals = logs[key] || [];
+        weeklySummary.push({
+          date: key,
+          calories: dayMeals.reduce((s, m) => s + m.calories, 0),
+          protein: dayMeals.reduce((s, m) => s + m.protein, 0),
+          carbs: dayMeals.reduce((s, m) => s + m.carbs, 0),
+          fat: dayMeals.reduce((s, m) => s + m.fat, 0)
+        });
+      }
+
+      const btn = document.getElementById("coachBtn");
+      const resultEl = document.getElementById("coachResult");
+      btn.disabled = true;
+      btn.textContent = "Coach is reviewing…";
+      resultEl.style.display = "none";
+
+      try {
+        const res = await fetch(PROXY_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            mode: "coach",
+            coachData: {
+              tone: profile.coachTone,
+              specificGoal: profile.specificGoal,
+              targets,
+              todayTotals,
+              todayMeals: meals.map(m => ({ title: m.title, calories: m.calories, protein: m.protein, carbs: m.carbs, fat: m.fat })),
+              weeklySummary
+            }
+          })
+        });
+
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data?.error?.message || data?.error || `Server error (${res.status})`);
+
+        const text = extractTextFromResponse(data);
+        if (!text) throw new Error("Empty response from coach.");
+
+        const advice = extractJsonFromText(text);
+        const tweaks = Array.isArray(advice.mealTweaks) ? advice.mealTweaks : [];
+        const exercises = Array.isArray(advice.exercises) ? advice.exercises : [];
+
+        resultEl.innerHTML = `
+          <h3>${escapeHtml(advice.headline || "Coach Check-In")}</h3>
+          <p>${escapeHtml(advice.summary || "")}</p>
+          ${tweaks.length ? `<div class="section-label">Meal &amp; Calorie Tweaks</div><ul>${tweaks.map(t => `<li>${escapeHtml(t)}</li>`).join("")}</ul>` : ""}
+          ${exercises.length ? `<div class="section-label">Suggested Exercises</div><ul>${exercises.map(ex => `<li>${escapeHtml(ex)}</li>`).join("")}</ul>` : ""}
+          <p class="disclaimer">General fitness and nutrition suggestions only — not medical advice.</p>
+        `;
+        resultEl.style.display = "block";
+      } catch (err) {
+        showError(err?.message || "Could not reach AI Coach.");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "💬 Check In with Coach";
+      }
+    }
+
+    function addMealFromEstimate(parsed) {
+      const items = Array.isArray(parsed.items) ? parsed.items : [];
+      const totals = parsed.totals || {};
+      const title = items.length
+        ? items.map(i => i.name).filter(Boolean).slice(0, 3).join(", ")
+        : "Logged Meal";
+
+      const meal = {
+        id: Date.now(),
+        time: new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }),
+        title,
+        calories: Math.round(Number(totals.calories) || 0),
+        protein: Math.round(Number(totals.protein) || 0),
+        carbs: Math.round(Number(totals.carbs) || 0),
+        fat: Math.round(Number(totals.fat) || 0)
+      };
+
+      const logs = loadLogs();
+      const key = todayKey();
+      logs[key] = logs[key] || [];
+      logs[key].unshift(meal);
       saveLogs(logs);
       render();
     }
 
-    function escapeHtml(str) {
-      return String(str)
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;");
-    }
-
-    async function buildMealRowsHtml(meals, dateKey) {
-      const thumbs = await Promise.all(
-        meals.map(async (m) => {
-          if (!m.hasPhoto) return null;
-          const blob = await getPhotoBlob(m.id);
-          if (!blob) return null;
-          const url = URL.createObjectURL(blob);
-          activeObjectUrls.push(url);
-          return url;
-        })
-      );
-
-      return meals.map((m, idx) => `
-        <div class="meal-item">
-          <div class="meal-left">
-            ${thumbs[idx] ? `<img class="meal-thumb" src="${thumbs[idx]}" alt="${escapeHtml(m.title)}" />` : ""}
-            <div>
-              <div class="meal-title">${escapeHtml(m.title)}</div>
-              <div class="meal-meta">${escapeHtml(m.time)} · P ${m.protein}g · C ${m.carbs}g · F ${m.fat}g</div>
-            </div>
-          </div>
-          <div class="meal-right">
-            <div class="meal-cals">${m.calories} kcal</div>
-            <button class="delete-btn" onclick="deleteMeal(${m.id}, '${dateKey}')">Remove</button>
-          </div>
-        </div>
-      `).join("");
-    }
-
-    async function renderDayDetail(dateKey, logs) {
-      const panel = document.getElementById("dayDetailPanel");
-      if (!dateKey) {
-        panel.classList.remove("open");
-        return;
-      }
-
-      const meals = Array.isArray(logs[dateKey]) ? logs[dateKey] : [];
-      const [y, m, d] = dateKey.split("-").map(Number);
-      const displayDate = new Date(y, m - 1, d).toLocaleDateString(undefined, {
-        weekday: "long", month: "short", day: "numeric", year: "numeric"
-      });
-
-      const sum = meals.reduce((acc, item) => ({
-        calories: acc.calories + (Number(item.calories) || 0),
-        protein: acc.protein + (Number(item.protein) || 0),
-        carbs: acc.carbs + (Number(item.carbs) || 0),
-        fat: acc.fat + (Number(item.fat) || 0)
-      }), { calories: 0, protein: 0, carbs: 0, fat: 0 });
-
-      document.getElementById("dayDetailTitle").textContent = displayDate;
-      document.getElementById("dayDetailSummary").textContent =
-        `${sum.calories} kcal · P ${sum.protein}g · C ${sum.carbs}g · F ${sum.fat}g`;
-
-      const container = document.getElementById("dayDetailMeals");
-      if (!meals.length) {
-        container.innerHTML = `<div class="empty">No meals logged on this day.</div>`;
-      } else {
-        container.innerHTML = await buildMealRowsHtml(meals, dateKey);
-      }
-
-      panel.classList.add("open");
-    }
-
-    async function render() {
+    function render() {
       const profile = loadProfile();
       const targets = computeTargets(profile);
-      const logs = loadLogsFromStorage();
-      logsCache = logs;
-
-      const currentKey = todayKey();
-      const meals = Array.isArray(logs[currentKey]) ? logs[currentKey] : [];
+      const logs = loadLogs();
+      const meals = logs[todayKey()] || [];
 
       document.getElementById("headerDate").textContent = new Date().toLocaleDateString(undefined, {
         weekday: "short", month: "short", day: "numeric"
       });
 
       const sum = meals.reduce((acc, m) => ({
-        calories: acc.calories + (Number(m.calories) || 0),
-        protein: acc.protein + (Number(m.protein) || 0),
-        carbs: acc.carbs + (Number(m.carbs) || 0),
-        fat: acc.fat + (Number(m.fat) || 0)
+        calories: acc.calories + m.calories,
+        protein: acc.protein + m.protein,
+        carbs: acc.carbs + m.carbs,
+        fat: acc.fat + m.fat
       }), { calories: 0, protein: 0, carbs: 0, fat: 0 });
 
       document.getElementById("todayCals").textContent = sum.calories;
@@ -1036,39 +888,38 @@
       document.getElementById("todayF").textContent = `${sum.fat}g`;
       document.getElementById("goalF").textContent = `${targets.fat}g`;
 
-      activeObjectUrls.forEach(url => URL.revokeObjectURL(url));
-      activeObjectUrls = [];
+      document.getElementById("coachCard").style.display = profile.coachEnabled ? "block" : "none";
 
       const listEl = document.getElementById("mealList");
       if (!meals.length) {
         listEl.innerHTML = `<div class="empty">No meals logged today. Tap <strong>Scan Meal</strong> or <strong>Quick Add</strong> to start.</div>`;
       } else {
-        listEl.innerHTML = await buildMealRowsHtml(meals, currentKey);
+        listEl.innerHTML = meals.map(m => `
+          <div class="meal-item">
+            <div>
+              <div class="meal-title">${escapeHtml(m.title)}</div>
+              <div class="meal-meta">${m.time} · P ${m.protein}g · C ${m.carbs}g · F ${m.fat}g</div>
+            </div>
+            <div class="meal-right">
+              <div class="meal-cals">${m.calories} kcal</div>
+              <button class="delete-btn" onclick="deleteMeal(${m.id})">Remove</button>
+            </div>
+          </div>
+        `).join("");
       }
-
-      const pickerEl = document.getElementById("reportDatePicker");
-      pickerEl.max = currentKey;
-      pickerEl.value = selectedReportDate || "";
 
       const weeklyEl = document.getElementById("weeklyList");
       const rows = [];
       for (let i = 0; i < 7; i++) {
         const d = new Date();
         d.setDate(d.getDate() - i);
-        const key = getLocalDateKey(d);
-        const dayMeals = Array.isArray(logs[key]) ? logs[key] : [];
-        const dayCals = dayMeals.reduce((s, m) => s + (Number(m.calories) || 0), 0);
+        const key = d.toISOString().slice(0, 10);
+        const dayMeals = logs[key] || [];
+        const dayCals = dayMeals.reduce((s, m) => s + m.calories, 0);
         const label = i === 0 ? "Today" : d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
-        const selectedClass = selectedReportDate === key ? " selected" : "";
-        rows.push(`<button class="day-row${selectedClass}" type="button" data-date="${key}"><span>${label}</span><strong>${dayCals} kcal</strong></button>`);
+        rows.push(`<div class="day-row"><span>${label}</span><strong>${dayCals} kcal</strong></div>`);
       }
       weeklyEl.innerHTML = rows.join("");
-
-      if (selectedReportDate) {
-        await renderDayDetail(selectedReportDate, logs);
-      } else {
-        document.getElementById("dayDetailPanel").classList.remove("open");
-      }
 
       document.getElementById("sex").value = profile.sex;
       document.getElementById("age").value = profile.age;
@@ -1084,199 +935,21 @@
           : Math.round(profile.height * 2) / 2;
       document.getElementById("activity").value = String(profile.activity);
       document.getElementById("goalMode").value = String(profile.goalMode);
+      document.getElementById("coachEnabled").checked = !!profile.coachEnabled;
+      document.getElementById("coachOptions").classList.toggle("hidden", !profile.coachEnabled);
+      document.getElementById("coachTone").value = profile.coachTone || "encouraging";
+      document.getElementById("specificGoal").value = profile.specificGoal || "";
     }
 
-    document.getElementById("reportDatePicker").addEventListener("change", async (e) => {
-      selectedReportDate = e.target.value || null;
-      await render();
-    });
-
-    document.getElementById("weeklyList").addEventListener("click", async (e) => {
-      const row = e.target.closest(".day-row");
-      if (!row) return;
-      const dateKey = row.dataset.date;
-      selectedReportDate = selectedReportDate === dateKey ? null : dateKey;
-      await render();
-    });
-
-    document.getElementById("closeDayDetailBtn").addEventListener("click", async () => {
-      selectedReportDate = null;
-      await render();
-    });
-
-    document.getElementById("exportJsonBtn").addEventListener("click", async () => {
-      const btn = document.getElementById("exportJsonBtn");
-      const status = document.getElementById("exportStatus");
-      btn.disabled = true;
-
-      try {
-        const logs = loadLogsFromStorage();
-        const profile = loadProfile();
-        const photoCount = await countStoredPhotos();
-        const dateKeys = Object.keys(logs).sort();
-        const totalMeals = dateKeys.reduce(
-          (sum, key) => sum + (Array.isArray(logs[key]) ? logs[key].length : 0),
-          0
-        );
-
-        const payload = {
-          app: "SnapMacro",
-          exportedAt: new Date().toISOString(),
-          dateRange: {
-            from: dateKeys[0] || null,
-            to: dateKeys[dateKeys.length - 1] || null,
-            daysLogged: dateKeys.length,
-            totalMeals
-          },
-          storedPhotoCountInIndexedDB: photoCount,
-          profile,
-          logs
-        };
-
-        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        const stamp = todayKey();
-        a.href = url;
-        a.download = `snapmacro-backup-${stamp}.json`;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
-
-        status.textContent = `Exported ${dateKeys.length} days (${totalMeals} meals).`;
-        setTimeout(() => { status.textContent = ""; }, 4000);
-      } catch (err) {
-        showError(err?.message || "Failed to export backup.");
-      } finally {
-        btn.disabled = false;
-      }
-    });
-
-    document.getElementById("importJsonBtn").addEventListener("click", () => {
-      showError("");
-      const input = document.getElementById("importJsonInput");
-      input.value = "";
-      input.click();
-    });
-
-    document.getElementById("importJsonInput").addEventListener("change", async (e) => {
-      const file = e.target.files?.[0];
-      if (!file) return;
-
-      const status = document.getElementById("exportStatus");
-      try {
-        const rawText = await file.text();
-        const parsed = JSON.parse(rawText);
-        const incomingLogs = parsed && typeof parsed.logs === "object" && parsed.logs !== null
-          ? parsed.logs
-          : (parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : null);
-
-        if (!incomingLogs) {
-          throw new Error("Backup file does not contain valid meal logs.");
-        }
-
-        const currentLogs = loadLogsFromStorage();
-        const merged = { ...currentLogs };
-        let addedMeals = 0;
-        let touchedDays = 0;
-
-        for (const [dateKey, entries] of Object.entries(incomingLogs)) {
-          if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey) || !Array.isArray(entries)) continue;
-          const existing = Array.isArray(merged[dateKey]) ? merged[dateKey] : [];
-          const existingIds = new Set(existing.map(m => String(m.id)));
-          const sanitized = entries
-            .filter(m => m && typeof m === "object")
-            .map((m, idx) => ({
-              id: m.id ?? `${dateKey}-${idx}-${Date.now()}`,
-              time: String(m.time || ""),
-              title: String(m.title || "Logged Meal"),
-              calories: Math.max(0, Math.round(Number(m.calories) || 0)),
-              protein: Math.max(0, Math.round(Number(m.protein) || 0)),
-              carbs: Math.max(0, Math.round(Number(m.carbs) || 0)),
-              fat: Math.max(0, Math.round(Number(m.fat) || 0)),
-              hasPhoto: Boolean(m.hasPhoto)
-            }));
-
-          const newForDay = sanitized.filter(m => !existingIds.has(String(m.id)));
-          if (newForDay.length > 0 || !merged[dateKey]) {
-            touchedDays += 1;
-          }
-          addedMeals += newForDay.length;
-          merged[dateKey] = [...existing, ...newForDay];
-        }
-
-        saveLogs(merged);
-
-        if (parsed.profile && typeof parsed.profile === "object") {
-          const restoredProfile = {
-            ...defaultProfile,
-            ...parsed.profile,
-            weight: Number(parsed.profile.weight) || defaultProfile.weight,
-            height: Number(parsed.profile.height) || defaultProfile.height,
-            age: Number(parsed.profile.age) || defaultProfile.age,
-            activity: Number(parsed.profile.activity) || defaultProfile.activity,
-            goalMode: Number(parsed.profile.goalMode) || 0
-          };
-          localStorage.setItem(STORAGE_PROFILE, JSON.stringify(restoredProfile));
-        }
-
-        await render();
-        status.textContent = `Imported ${addedMeals} new meal(s) across ${touchedDays} day(s).`;
-        setTimeout(() => { status.textContent = ""; }, 4500);
-      } catch (err) {
-        showError(err?.message || "Could not import JSON backup.");
-      }
-    });
-
-    window.deleteMeal = async function(id, dateKey = todayKey()) {
-      const logs = loadLogsFromStorage();
-      logs[dateKey] = (logs[dateKey] || []).filter(m => m.id !== id);
+    window.deleteMeal = function(id) {
+      const logs = loadLogs();
+      const key = todayKey();
+      logs[key] = (logs[key] || []).filter(m => m.id !== id);
       saveLogs(logs);
-      await deletePhotoBlob(id);
       render();
     };
 
-    document.getElementById("revDiscardBtn").addEventListener("click", () => {
-      clearPendingDraft();
-      document.getElementById("scanStatus").textContent = "";
-    });
-
-    document.getElementById("revSaveBtn").addEventListener("click", async () => {
-      if (!pendingPhotoDraft) return;
-      const saveBtn = document.getElementById("revSaveBtn");
-      saveBtn.disabled = true;
-
-      try {
-        const mealId = Date.now();
-        const shouldSavePhoto = document.getElementById("savePhotoCheckbox").checked;
-        if (shouldSavePhoto && pendingPhotoDraft.blob) {
-          await savePhotoBlob(mealId, pendingPhotoDraft.blob);
-        }
-
-        const entry = {
-          id: mealId,
-          time: pendingPhotoDraft.time,
-          title: document.getElementById("revTitle").value.trim() || "Logged Meal",
-          calories: Math.max(0, Math.round(Number(document.getElementById("revCals").value) || 0)),
-          protein: Math.max(0, Math.round(Number(document.getElementById("revProtein").value) || 0)),
-          carbs: Math.max(0, Math.round(Number(document.getElementById("revCarbs").value) || 0)),
-          fat: Math.max(0, Math.round(Number(document.getElementById("revFat").value) || 0)),
-          hasPhoto: Boolean(shouldSavePhoto && pendingPhotoDraft.blob)
-        };
-
-        addMealEntry(entry, pendingPhotoDraft.dateKey);
-        clearPendingDraft();
-        const status = document.getElementById("scanStatus");
-        status.textContent = "Meal logged!";
-        setTimeout(() => { status.textContent = ""; }, 2500);
-      } catch (err) {
-        showError(err?.message || "Failed to save meal.");
-      } finally {
-        saveBtn.disabled = false;
-      }
-    });
-
+    // Unit conversion on toggle
     document.getElementById("weightUnit").addEventListener("change", (e) => {
       const input = document.getElementById("weight");
       const val = Number(input.value);
@@ -1295,6 +968,14 @@
         : Math.round(val * 2.54 * 2) / 2;
     });
 
+    // Coach toggle reveal in Profile
+    document.getElementById("coachEnabled").addEventListener("change", (e) => {
+      document.getElementById("coachOptions").classList.toggle("hidden", !e.target.checked);
+    });
+
+    document.getElementById("coachBtn").addEventListener("click", runCoachCheckIn);
+
+    // Scan Meal
     document.getElementById("scanBtn").addEventListener("click", () => {
       document.getElementById("photoInput").value = "";
       document.getElementById("photoInput").click();
@@ -1305,6 +986,7 @@
       if (file) analyzeMealPhoto(file);
     });
 
+    // Quick Add Manual + AI Estimate
     const quickAddForm = document.getElementById("quickAddForm");
     document.getElementById("quickAddToggleBtn").addEventListener("click", () => {
       quickAddForm.classList.toggle("open");
@@ -1324,17 +1006,16 @@
     quickAddForm.addEventListener("submit", (e) => {
       e.preventDefault();
       showError("");
-      const entry = {
-        id: Date.now(),
-        time: new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }),
-        title: document.getElementById("qaName").value.trim() || "Quick Entry",
-        calories: Math.max(0, Math.round(Number(document.getElementById("qaCals").value) || 0)),
-        protein: Math.max(0, Math.round(Number(document.getElementById("qaProtein").value) || 0)),
-        carbs: Math.max(0, Math.round(Number(document.getElementById("qaCarbs").value) || 0)),
-        fat: Math.max(0, Math.round(Number(document.getElementById("qaFat").value) || 0)),
-        hasPhoto: false
-      };
-      addMealEntry(entry, todayKey());
+      const name = document.getElementById("qaName").value.trim() || "Quick Entry";
+      addMealFromEstimate({
+        items: [{ name }],
+        totals: {
+          calories: Number(document.getElementById("qaCals").value) || 0,
+          protein: Number(document.getElementById("qaProtein").value) || 0,
+          carbs: Number(document.getElementById("qaCarbs").value) || 0,
+          fat: Number(document.getElementById("qaFat").value) || 0
+        }
+      });
       quickAddForm.reset();
       quickAddForm.classList.remove("open");
       const status = document.getElementById("scanStatus");
@@ -1342,6 +1023,7 @@
       setTimeout(() => { status.textContent = ""; }, 2000);
     });
 
+    // Profile
     document.getElementById("saveProfileBtn").addEventListener("click", () => {
       const weightUnit = document.getElementById("weightUnit").value;
       const heightUnit = document.getElementById("heightUnit").value;
@@ -1359,25 +1041,26 @@
         weightUnit,
         heightUnit,
         activity: Number(document.getElementById("activity").value) || 1.55,
-        goalMode: Number(document.getElementById("goalMode").value) || 0
+        goalMode: Number(document.getElementById("goalMode").value) || 0,
+        coachEnabled: document.getElementById("coachEnabled").checked,
+        coachTone: document.getElementById("coachTone").value,
+        specificGoal: document.getElementById("specificGoal").value.trim()
       };
       localStorage.setItem(STORAGE_PROFILE, JSON.stringify(next));
       render();
       const s = document.getElementById("profileStatus");
-      s.textContent = "Targets updated!";
+      s.textContent = "Settings saved!";
       setTimeout(() => { s.textContent = ""; }, 2000);
     });
 
-    document.getElementById("clearTodayBtn").addEventListener("click", async () => {
-      const logs = loadLogsFromStorage();
-      const key = todayKey();
-      const existing = Array.isArray(logs[key]) ? logs[key] : [];
-      logs[key] = [];
+    document.getElementById("clearTodayBtn").addEventListener("click", () => {
+      const logs = loadLogs();
+      logs[todayKey()] = [];
       saveLogs(logs);
-      await Promise.all(existing.filter(m => m.hasPhoto).map(m => deletePhotoBlob(m.id)));
       render();
     });
 
+    // Tabs
     document.querySelectorAll("nav.bottom-nav button").forEach(btn => {
       btn.addEventListener("click", () => {
         const target = btn.dataset.tab;
@@ -1385,18 +1068,6 @@
         document.querySelectorAll(".tab-panel").forEach(p => p.classList.toggle("active", p.id === `tab-${target}`));
       });
     });
-
-    function flushOnBackground() {
-      try {
-        localStorage.setItem(STORAGE_LOGS, JSON.stringify(logsCache));
-      } catch {
-        // ignore
-      }
-    }
-    document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState === "hidden") flushOnBackground();
-    });
-    window.addEventListener("pagehide", flushOnBackground);
 
     render();
   </script>
