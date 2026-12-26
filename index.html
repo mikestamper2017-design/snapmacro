@@ -306,15 +306,23 @@
 
     .empty { text-align: center; color: var(--muted); font-size: 0.88rem; padding: 18px 8px; }
 
-    .day-row {
+    .day-btn {
+      width: 100%;
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding: 10px 0;
+      padding: 12px 10px;
+      border: none;
       border-bottom: 1px solid var(--border);
+      background: transparent;
+      color: var(--text);
       font-size: 0.88rem;
+      cursor: pointer;
+      text-align: left;
     }
-    .day-row:last-child { border-bottom: none; }
+    .day-btn:last-child { border-bottom: none; }
+    .day-btn.selected { background: var(--accent-soft); border-radius: 10px; border-bottom-color: transparent; }
+    .day-meta { color: var(--muted); font-size: 0.78rem; margin-left: 6px; }
 
     nav.bottom-nav {
       position: fixed;
@@ -391,6 +399,10 @@
 
       <div class="card">
         <h2>Log a Meal</h2>
+        <div class="field">
+          <label for="logDate">Log Date (change to backfill past days)</label>
+          <input id="logDate" type="date" />
+        </div>
         <input id="photoInput" type="file" accept="image/*" capture="environment" style="display:none;" />
         <div class="btn-row">
           <button id="scanBtn" class="btn btn-primary" type="button">📸 Scan Meal</button>
@@ -438,7 +450,7 @@
       </div>
 
       <div class="card">
-        <h2>Today's Meals</h2>
+        <h2 id="mealListHeading">Today's Meals</h2>
         <div id="mealList"></div>
       </div>
     </section>
@@ -446,12 +458,16 @@
     <!-- REPORTS TAB -->
     <section id="tab-reports" class="tab-panel">
       <div class="card">
-        <h2>Last 7 Days</h2>
+        <h2>Last 7 Days (tap a day to inspect)</h2>
         <div id="weeklyList"></div>
       </div>
       <div class="card">
+        <h2 id="selectedDayHeading">Selected Day Meals</h2>
+        <div id="selectedDayMeals"></div>
+      </div>
+      <div class="card">
         <h2>Data</h2>
-        <button id="clearTodayBtn" class="btn" type="button" style="color: var(--danger);">Clear Today's Meals</button>
+        <button id="clearSelectedDayBtn" class="btn" type="button" style="color: var(--danger);">Clear Selected Day's Meals</button>
       </div>
     </section>
 
@@ -563,7 +579,21 @@
     const STORAGE_LOGS = "snapmacro_logs_v1";
     const STORAGE_PROFILE = "snapmacro_profile_v1";
 
-    const todayKey = () => new Date().toISOString().slice(0, 10);
+    function localDateKey(date = new Date()) {
+      const y = date.getFullYear();
+      const m = String(date.getMonth() + 1).padStart(2, "0");
+      const d = String(date.getDate()).padStart(2, "0");
+      return `${y}-${m}-${d}`;
+    }
+
+    function offsetDateKey(daysAgo) {
+      const d = new Date();
+      d.setDate(d.getDate() - daysAgo);
+      return localDateKey(d);
+    }
+
+    const todayKey = () => localDateKey(new Date());
+    let selectedReportKey = todayKey();
 
     const defaultProfile = {
       sex: "male",
@@ -680,10 +710,17 @@
       );
     }
 
+    function getTargetLogKey() {
+      const val = document.getElementById("logDate").value;
+      if (!val || val > todayKey()) return todayKey();
+      return val;
+    }
+
     async function analyzeMealPhoto(file) {
       showError("");
       const status = document.getElementById("scanStatus");
       const scanBtn = document.getElementById("scanBtn");
+      const targetKey = getTargetLogKey();
       scanBtn.disabled = true;
       status.textContent = "Compressing photo…";
 
@@ -703,8 +740,8 @@
         const text = extractTextFromResponse(data);
         if (!text) throw new Error("Empty response from AI. Try another photo.");
 
-        addMealFromEstimate(extractJsonFromText(text));
-        status.textContent = "Meal logged!";
+        addMealFromEstimate(extractJsonFromText(text), targetKey);
+        status.textContent = targetKey === todayKey() ? "Meal logged!" : `Logged to ${targetKey}!`;
         setTimeout(() => { status.textContent = ""; }, 2500);
       } catch (err) {
         status.textContent = "";
@@ -771,9 +808,7 @@
 
       const weeklySummary = [];
       for (let i = 0; i < 7; i++) {
-        const d = new Date();
-        d.setDate(d.getDate() - i);
-        const key = d.toISOString().slice(0, 10);
+        const key = offsetDateKey(i);
         const dayMeals = logs[key] || [];
         weeklySummary.push({
           date: key,
@@ -833,16 +868,19 @@
       }
     }
 
-    function addMealFromEstimate(parsed) {
+    function addMealFromEstimate(parsed, targetKey = todayKey()) {
       const items = Array.isArray(parsed.items) ? parsed.items : [];
       const totals = parsed.totals || {};
       const title = items.length
         ? items.map(i => i.name).filter(Boolean).slice(0, 3).join(", ")
         : "Logged Meal";
 
+      const isBackfill = targetKey !== todayKey();
       const meal = {
-        id: Date.now(),
-        time: new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }),
+        id: Date.now() + Math.floor(Math.random() * 1000),
+        time: isBackfill
+          ? `Backfilled (${targetKey})`
+          : new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }),
         title,
         calories: Math.round(Number(totals.calories) || 0),
         protein: Math.round(Number(totals.protein) || 0),
@@ -851,22 +889,46 @@
       };
 
       const logs = loadLogs();
-      const key = todayKey();
-      logs[key] = logs[key] || [];
-      logs[key].unshift(meal);
+      logs[targetKey] = logs[targetKey] || [];
+      logs[targetKey].unshift(meal);
       saveLogs(logs);
+      selectedReportKey = targetKey;
       render();
+    }
+
+    function renderMealRows(meals, dateKey) {
+      if (!meals.length) {
+        return `<div class="empty">No meals logged for ${escapeHtml(dateKey)}.</div>`;
+      }
+      return meals.map(m => `
+        <div class="meal-item">
+          <div>
+            <div class="meal-title">${escapeHtml(m.title)}</div>
+            <div class="meal-meta">${escapeHtml(m.time)} · P ${m.protein}g · C ${m.carbs}g · F ${m.fat}g</div>
+          </div>
+          <div class="meal-right">
+            <div class="meal-cals">${m.calories} kcal</div>
+            <button class="delete-btn" onclick="deleteMeal('${dateKey}', ${m.id})">Remove</button>
+          </div>
+        </div>
+      `).join("");
     }
 
     function render() {
       const profile = loadProfile();
       const targets = computeTargets(profile);
       const logs = loadLogs();
-      const meals = logs[todayKey()] || [];
+      const today = todayKey();
+      const activeLogKey = getTargetLogKey();
+      const meals = logs[activeLogKey] || [];
 
       document.getElementById("headerDate").textContent = new Date().toLocaleDateString(undefined, {
         weekday: "short", month: "short", day: "numeric"
       });
+
+      const logDateInput = document.getElementById("logDate");
+      logDateInput.max = today;
+      if (!logDateInput.value) logDateInput.value = today;
 
       const sum = meals.reduce((acc, m) => ({
         calories: acc.calories + m.calories,
@@ -890,36 +952,35 @@
 
       document.getElementById("coachCard").style.display = profile.coachEnabled ? "block" : "none";
 
-      const listEl = document.getElementById("mealList");
-      if (!meals.length) {
-        listEl.innerHTML = `<div class="empty">No meals logged today. Tap <strong>Scan Meal</strong> or <strong>Quick Add</strong> to start.</div>`;
-      } else {
-        listEl.innerHTML = meals.map(m => `
-          <div class="meal-item">
-            <div>
-              <div class="meal-title">${escapeHtml(m.title)}</div>
-              <div class="meal-meta">${m.time} · P ${m.protein}g · C ${m.carbs}g · F ${m.fat}g</div>
-            </div>
-            <div class="meal-right">
-              <div class="meal-cals">${m.calories} kcal</div>
-              <button class="delete-btn" onclick="deleteMeal(${m.id})">Remove</button>
-            </div>
-          </div>
-        `).join("");
-      }
+      document.getElementById("mealListHeading").textContent =
+        activeLogKey === today ? "Today's Meals" : `Meals for ${activeLogKey}`;
+      document.getElementById("mealList").innerHTML = renderMealRows(meals, activeLogKey);
 
       const weeklyEl = document.getElementById("weeklyList");
       const rows = [];
       for (let i = 0; i < 7; i++) {
-        const d = new Date();
-        d.setDate(d.getDate() - i);
-        const key = d.toISOString().slice(0, 10);
+        const key = offsetDateKey(i);
         const dayMeals = logs[key] || [];
         const dayCals = dayMeals.reduce((s, m) => s + m.calories, 0);
-        const label = i === 0 ? "Today" : d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
-        rows.push(`<div class="day-row"><span>${label}</span><strong>${dayCals} kcal</strong></div>`);
+        const [y, m, d] = key.split("-").map(Number);
+        const dateObj = new Date(y, m - 1, d);
+        const label = i === 0 ? "Today" : dateObj.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+        const selectedClass = key === selectedReportKey ? "selected" : "";
+        rows.push(`
+          <button class="day-btn ${selectedClass}" type="button" onclick="selectReportDay('${key}')">
+            <span>${label}<span class="day-meta">(${dayMeals.length})</span></span>
+            <strong>${dayCals} kcal</strong>
+          </button>
+        `);
       }
       weeklyEl.innerHTML = rows.join("");
+
+      const selectedMeals = logs[selectedReportKey] || [];
+      document.getElementById("selectedDayHeading").textContent =
+        selectedReportKey === today ? "Today's Meals" : `Meals for ${selectedReportKey}`;
+      document.getElementById("selectedDayMeals").innerHTML = renderMealRows(selectedMeals, selectedReportKey);
+      document.getElementById("clearSelectedDayBtn").textContent =
+        selectedReportKey === today ? "Clear Today's Meals" : `Clear ${selectedReportKey}'s Meals`;
 
       document.getElementById("sex").value = profile.sex;
       document.getElementById("age").value = profile.age;
@@ -941,13 +1002,29 @@
       document.getElementById("specificGoal").value = profile.specificGoal || "";
     }
 
-    window.deleteMeal = function(id) {
+    window.deleteMeal = function(dateKey, id) {
       const logs = loadLogs();
-      const key = todayKey();
-      logs[key] = (logs[key] || []).filter(m => m.id !== id);
+      logs[dateKey] = (logs[dateKey] || []).filter(m => m.id !== id);
       saveLogs(logs);
       render();
     };
+
+    window.selectReportDay = function(dateKey) {
+      selectedReportKey = dateKey;
+      document.getElementById("logDate").value = dateKey;
+      render();
+    };
+
+    document.getElementById("logDate").addEventListener("change", (e) => {
+      const val = e.target.value;
+      if (!val) return;
+      if (val > todayKey()) {
+        e.target.value = todayKey();
+        return;
+      }
+      selectedReportKey = val;
+      render();
+    });
 
     // Unit conversion on toggle
     document.getElementById("weightUnit").addEventListener("change", (e) => {
@@ -1006,6 +1083,7 @@
     quickAddForm.addEventListener("submit", (e) => {
       e.preventDefault();
       showError("");
+      const targetKey = getTargetLogKey();
       const name = document.getElementById("qaName").value.trim() || "Quick Entry";
       addMealFromEstimate({
         items: [{ name }],
@@ -1015,11 +1093,11 @@
           carbs: Number(document.getElementById("qaCarbs").value) || 0,
           fat: Number(document.getElementById("qaFat").value) || 0
         }
-      });
+      }, targetKey);
       quickAddForm.reset();
       quickAddForm.classList.remove("open");
       const status = document.getElementById("scanStatus");
-      status.textContent = "Entry added!";
+      status.textContent = targetKey === todayKey() ? "Entry added!" : `Added to ${targetKey}!`;
       setTimeout(() => { status.textContent = ""; }, 2000);
     });
 
@@ -1053,9 +1131,9 @@
       setTimeout(() => { s.textContent = ""; }, 2000);
     });
 
-    document.getElementById("clearTodayBtn").addEventListener("click", () => {
+    document.getElementById("clearSelectedDayBtn").addEventListener("click", () => {
       const logs = loadLogs();
-      logs[todayKey()] = [];
+      logs[selectedReportKey] = [];
       saveLogs(logs);
       render();
     });
