@@ -716,11 +716,10 @@
       return val;
     }
 
-    async function analyzeMealPhoto(file) {
+       async function analyzeMealPhoto(file) {
       showError("");
       const status = document.getElementById("scanStatus");
       const scanBtn = document.getElementById("scanBtn");
-      const targetKey = getTargetLogKey();
       scanBtn.disabled = true;
       status.textContent = "Compressing photo…";
 
@@ -740,9 +739,24 @@
         const text = extractTextFromResponse(data);
         if (!text) throw new Error("Empty response from AI. Try another photo.");
 
-        addMealFromEstimate(extractJsonFromText(text), targetKey);
-        status.textContent = targetKey === todayKey() ? "Meal logged!" : `Logged to ${targetKey}!`;
-        setTimeout(() => { status.textContent = ""; }, 2500);
+        const parsed = extractJsonFromText(text);
+        const items = Array.isArray(parsed.items) ? parsed.items : [];
+        const totals = parsed.totals || {};
+
+        const desc = items.length
+          ? items.map(i => (i.portion ? `${i.portion} ${i.name}` : i.name)).filter(Boolean).join(", ")
+          : "Scanned Meal";
+
+        // Pre-fill Quick Add so you can review, tweak, and re-estimate before saving
+        document.getElementById("qaName").value = desc;
+        document.getElementById("qaCals").value = Math.round(Number(totals.calories) || 0);
+        document.getElementById("qaProtein").value = Math.round(Number(totals.protein) || 0);
+        document.getElementById("qaCarbs").value = Math.round(Number(totals.carbs) || 0);
+        document.getElementById("qaFat").value = Math.round(Number(totals.fat) || 0);
+
+        quickAddForm.classList.add("open");
+        document.getElementById("qaName").focus();
+        status.textContent = "Review or edit the items, tap ✨ Estimate with AI to update, then Add Entry.";
       } catch (err) {
         status.textContent = "";
         showError(err?.message || "Failed to analyze photo.");
